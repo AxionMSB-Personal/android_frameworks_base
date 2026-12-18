@@ -166,10 +166,14 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.dev.perfetto.sdk.PerfettoTrace;
 import com.android.server.ServiceThread;
 import com.android.server.am.ActivityManagerServiceDumpProcessesProto;
+import com.android.server.am.AppBackgroundManager;
+import com.android.server.am.AxMemoryManager;
 import com.android.server.am.EventLogTags;
 import com.android.server.am.Flags;
 import com.android.server.am.ProcessList;
+import com.android.server.am.ProcessRecord;
 import com.android.server.am.UidRecord;
+import com.android.server.axdragonite.AxOomAdjusterHelper;
 import com.android.server.am.psc.Constants.OomAdjust;
 import com.android.server.am.psc.Constants.SchedGroup;
 import com.android.server.am.psc.PlatformCompatCache.CachedCompatChangeId;
@@ -432,6 +436,10 @@ public abstract class OomAdjuster {
         /** Notifies the client component when a process's OOM adjustment changes. */
         void onOomAdjustChanged(@OomAdjust int oldAdj, @OomAdjust int newAdj,
                 ProcessRecordInternal appInternal);
+
+        /** Notifies the client component when a process's scheduling group changes. */
+        void onSchedulingGroupChanged(ProcessRecordInternal appInternal, int oldSchedGroup,
+                int curSchedGroup);
 
         /**
          * Notifies the client component to evaluate and apply process freeze state changes.
@@ -812,8 +820,8 @@ public abstract class OomAdjuster {
         mLogger = new OomAdjusterDebugLogger(this, mOomConstants);
 
         mProcessGroupHandler = new Handler(adjusterThread.getLooper(), msg -> {
-            final int group = msg.what;
             final ProcessRecordInternal app = (ProcessRecordInternal) msg.obj;
+            final int group = AxOomAdjusterHelper.getProcessGroup(app.processName, msg.what);
 
             mCallback.onProcessGroupUpdated(app, group);
             return true;
@@ -2344,6 +2352,39 @@ public abstract class OomAdjuster {
         final boolean reportDebugMsgs = DEBUG_SWITCH || DEBUG_OOM_ADJ
                         || mGlobalState.isDebugEnabled(state);
         final @OomAdjust int oldOomAdj = state.getSetAdj();
+        final AppBackgroundManager appBgManager = AppBackgroundManager.getInstance();
+        if (appBgManager != null) {
+            if (state.getSetAdj() >= FOREGROUND_APP_ADJ
+                    && state.getSetAdj() <= VISIBLE_APP_ADJ
+                    && state.getCurAdj() > VISIBLE_APP_ADJ) {
+                appBgManager.startUnfreeze(state.processName,
+                        AppBackgroundManager.INTERRUPT_LAUNCH_UNFREEZE);
+            }
+            if (state instanceof ProcessRecord
+                    && state.getSetAdj() >= state.getCurAdj()
+                    && state.getCurAdj() <= VISIBLE_APP_ADJ) {
+                final ProcessRecord app = (ProcessRecord) state;
+                if (appBgManager.checkNeedFreezeProcessLocked(app)) {
+                    appBgManager.startUnfreezeService(app,
+                            AppBackgroundManager.DEPEND_LAUNCH_UNFREEZE);
+                }
+            }
+        }
+
+        if (state.isForkedFromHighUsed) {
+            AxMemoryManager.getInstance().setForkProcAdj(state);
+        } else if (AxMemoryManager.getInstance().isEnableOptHighUsed(state)) {
+            int targetAdj = AxMemoryManager.getInstance().getTargetAdj(state);
+            if (state.getCurAdj() > targetAdj && targetAdj != -1) {
+                state.setCurAdj(targetAdj);
+            }
+        } else if (AxMemoryManager.getInstance().isEnableOptFgServiceAdj(state)) {
+            int targetAdj2 = AxMemoryManager.getInstance().getOptFgServiceAdj(state);
+            if (targetAdj2 != -1) {
+                state.setCurAdj(targetAdj2);
+            }
+        }
+
         boolean success = true;
         int changes = 0;
         applyOomAdjLSP(state, isBatchingOomAdj);
@@ -2372,15 +2413,16 @@ public abstract class OomAdjuster {
                     processGroup = THREAD_GROUP_TOP_APP;
                     break;
                 case SCHED_GROUP_RESTRICTED:
-                    processGroup = THREAD_GROUP_RESTRICTED;
+                    processGroup = AxOomAdjusterHelper.getRestrictedProcessGroup(state);
                     break;
                 case SCHED_GROUP_FOREGROUND_WINDOW:
                     processGroup = THREAD_GROUP_FOREGROUND_WINDOW;
                     break;
                 default:
-                    processGroup = THREAD_GROUP_DEFAULT;
+                    processGroup = AxOomAdjusterHelper.getDefaultProcessGroup(oldSchedGroup, state);
                     break;
             }
+            mCallback.onSchedulingGroupChanged(state, oldSchedGroup, curSchedGroup);
             setAppAndChildProcessGroup(state, processGroup);
             try {
                 final int renderThreadTid = state.getRenderThreadTid();
@@ -2678,6 +2720,16 @@ public abstract class OomAdjuster {
      */
     public static boolean getFreezePolicy(ProcessRecordInternal proc) {
         if ((proc.getCurCapability() & ALL_CPU_TIME_CAPABILITIES) != 0) {
+            return false;
+        }
+        // Axion: never freeze non-cached processes.
+        if (proc.getCurAdj() < CACHED_APP_MIN_ADJ) {
+            return false;
+        }
+        final UidRecordInternal uidRec = proc.getUidRecord();
+        if (uidRec != null
+                && ((uidRec.getCurCapability() & ALL_CPU_TIME_CAPABILITIES) != 0
+                        || uidRec.getCurProcState() <= PROCESS_STATE_TOP)) {
             return false;
         }
         // Default, freeze a process.
