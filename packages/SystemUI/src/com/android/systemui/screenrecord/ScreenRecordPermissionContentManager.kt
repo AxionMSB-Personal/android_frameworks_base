@@ -53,8 +53,8 @@ import com.android.systemui.mediaprojection.permission.ScreenShareMode
 import com.android.systemui.mediaprojection.permission.ScreenShareOption
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.res.R
-import com.android.systemui.screenrecord.domain.ScreenRecordingParameters
-import com.android.systemui.screenrecord.domain.interactor.ScreenRecordingStartStopInteractor
+import com.android.systemui.screenrecord.data.repository.ScreenRecordingStartStopRepository
+import com.android.systemui.screenrecord.shared.model.ScreenRecordingParameters
 import com.google.android.material.materialswitch.MaterialSwitch
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -70,7 +70,7 @@ class ScreenRecordPermissionContentManager(
     private val controller: ScreenRecordUxController,
     private val activityStarter: ActivityStarter,
     private val onStartRecordingClicked: Runnable?,
-    private val screenRecordingStartStopInteractor: ScreenRecordingStartStopInteractor,
+    private val screenRecordingStartStopInteractor: ScreenRecordingStartStopRepository,
 ) :
     BaseMediaProjectionPermissionContentManager(
         createOptionList(displayManager),
@@ -88,7 +88,7 @@ class ScreenRecordPermissionContentManager(
         @Assisted controller: ScreenRecordUxController,
         activityStarter: ActivityStarter,
         @Assisted onStartRecordingClicked: Runnable?,
-        screenRecordingStartStopInteractor: ScreenRecordingStartStopInteractor,
+        screenRecordingStartStopInteractor: ScreenRecordingStartStopRepository,
     ) : this(
         hostUserHandle,
         hostUid,
