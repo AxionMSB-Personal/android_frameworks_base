@@ -16,11 +16,8 @@
 
 package com.android.server.wm;
 
-import static android.view.Display.TYPE_INTERNAL;
 import static android.view.WindowManager.LayoutParams.TYPE_PRESENTATION;
 import static android.view.WindowManager.LayoutParams.TYPE_PRIVATE_PRESENTATION;
-import static android.window.DesktopExperienceFlags.ENABLE_PRESENTATION_DISALLOWED_ON_UNFOCUSED_HOST_TASK;
-import static android.window.DesktopExperienceFlags.ENABLE_PRESENTATION_FOR_CONNECTED_DISPLAYS;
 
 import static com.android.internal.protolog.WmProtoLogGroups.WM_ERROR;
 
@@ -116,9 +113,6 @@ class PresentationController implements DisplayManager.DisplayListener {
         // All the legacy static policies related to window types and presentation flags have
         // been checked at this point. Below are newer dynamic policies that check actual existence
         // of presentation windows and host tasks.
-        if (!ENABLE_PRESENTATION_FOR_CONNECTED_DISPLAYS.isTrue()) {
-            return true;
-        }
 
         boolean allDisplaysArePresenting = true;
         for (int i = 0; i < displayContent.mWmService.mRoot.mChildren.size(); i++) {
@@ -140,6 +134,29 @@ class PresentationController implements DisplayManager.DisplayListener {
             return false;
         }
 
+        Task hostTask = findHostTask(win, displayContent, uid);
+        if (hostTask != null && displayId == hostTask.getDisplayId()) {
+            // A presentation can't cover its own host task.
+            return false;
+        }
+        final boolean isHostGloballyFocused = hostTask != null
+                && hostTask == displayContent.mWmService.mRoot.getTopDisplayFocusedLeafTask();
+        final boolean canDisplayHostTasks = displayContent.getDisplay().canHostTasks();
+
+        // A globally focused host task on a different display is needed to show a
+        // presentation on a display that hosts tasks.
+        return isHostGloballyFocused || !canDisplayHostTasks;
+    }
+
+    @Nullable
+    private Task findHostTask(@Nullable WindowState win, @NonNull DisplayContent displayContent,
+            int uid) {
+        if (displayContent.isPrivate()) {
+            // Other apps can't launch on private displays, so we don't need to apply the host-task
+            // policies.
+            return null;
+        }
+
         Task hostTask = null;
         final Task globallyFocusedTask =
                 displayContent.mWmService.mRoot.getTopDisplayFocusedLeafTask();
@@ -151,8 +168,7 @@ class PresentationController implements DisplayManager.DisplayListener {
                 hostTask = globallyFocusedTask;
             }
 
-            if (ENABLE_PRESENTATION_DISALLOWED_ON_UNFOCUSED_HOST_TASK.isTrue()
-                    && hostTask == null) {
+            if (hostTask == null) {
                 final Task[] topVisibleTaskWithSameUid = new Task[1];
                 // Assume that the top visible task from the same app is the host task.
                 displayContent.mWmService.mRoot.forAllLeafTasks(task -> {
@@ -166,18 +182,7 @@ class PresentationController implements DisplayManager.DisplayListener {
                 hostTask = topVisibleTaskWithSameUid[0];
             }
         }
-        if (hostTask != null && displayId == hostTask.getDisplayId()) {
-            // A presentation can't cover its own host task.
-            return false;
-        }
-        final boolean isHostGloballyFocused = hostTask != null && hostTask == globallyFocusedTask;
-        if (!isHostGloballyFocused && displayContent.getDisplay().getType() == TYPE_INTERNAL) {
-            // A globally focused host task on a different display is needed to show a
-            // presentation on an internal display.
-            return false;
-        }
-
-        return true;
+        return hostTask;
     }
 
     boolean shouldOccludeActivities(int displayId) {
@@ -187,8 +192,7 @@ class PresentationController implements DisplayManager.DisplayListener {
         // be shown on them.
         // TODO(b/390481621): Disallow a presentation from covering its controlling activity so that
         // the presentation won't stop its controlling activity.
-        return ENABLE_PRESENTATION_FOR_CONNECTED_DISPLAYS.isTrue()
-                && isPresentationVisible(displayId);
+        return isPresentationVisible(displayId);
     }
 
     void onPresentationAdded(@NonNull WindowState win, int uid) {
@@ -217,14 +221,8 @@ class PresentationController implements DisplayManager.DisplayListener {
         };
         win.mToken.registerWindowContainerListener(presentationWindowListener);
 
-        Task hostTask = null;
-        if (ENABLE_PRESENTATION_FOR_CONNECTED_DISPLAYS.isTrue()) {
-            final Task globallyFocusedTask =
-                    win.mWmService.mRoot.getTopDisplayFocusedLeafTask();
-            if (globallyFocusedTask != null && uid == globallyFocusedTask.effectiveUid) {
-                hostTask = globallyFocusedTask;
-            }
-        }
+        // Intentionally give |null| as presentation window to indicate it's being newly created.
+        Task hostTask = findHostTask(null, win.getDisplayContent(), uid);
         WindowContainerListener hostTaskListener = null;
         if (hostTask != null) {
             hostTaskListener = new WindowContainerListener() {
@@ -249,7 +247,7 @@ class PresentationController implements DisplayManager.DisplayListener {
 
     void removePresentation(int displayId, @NonNull String reason) {
         final Presentation presentation = mPresentations.get(displayId);
-        if (ENABLE_PRESENTATION_FOR_CONNECTED_DISPLAYS.isTrue() && presentation != null) {
+        if (presentation != null) {
             final WindowState win = presentation.mWin;
             win.mWmService.mAtmService.mH.post(() -> {
                 synchronized (win.mWmService.mGlobalLock) {

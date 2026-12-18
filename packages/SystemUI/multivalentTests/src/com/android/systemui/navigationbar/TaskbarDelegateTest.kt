@@ -4,9 +4,11 @@ import android.app.ActivityManager
 import android.os.Handler
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.app.displaylib.DisplaysWithDecorationsRepositoryCompat
 import com.android.systemui.LauncherProxyService
 import com.android.systemui.SysuiTestCase
 import com.android.systemui.dump.DumpManager
+import com.android.app.displaylib.PerDisplayRepository
 import com.android.systemui.model.SysUiState
 import com.android.systemui.navigationbar.gestural.EdgeBackGestureHandler
 import com.android.systemui.plugins.statusbar.StatusBarStateController
@@ -15,12 +17,14 @@ import com.android.systemui.shared.system.QuickStepContract
 import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.CommandQueue
 import com.android.systemui.statusbar.phone.AutoHideController
+import com.android.systemui.statusbar.phone.AutoHideControllerStore
 import com.android.systemui.statusbar.phone.LightBarController
 import com.android.systemui.statusbar.phone.LightBarTransitionsController
 import com.android.systemui.statusbar.phone.StatusBarKeyguardViewManager
 import com.android.wm.shell.back.BackAnimation
 import com.android.wm.shell.pip.Pip
 import java.util.Optional
+import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +33,7 @@ import org.mockito.Mock
 import org.mockito.Mockito.any
 import org.mockito.Mockito.anyBoolean
 import org.mockito.Mockito.anyLong
+import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
@@ -63,6 +68,8 @@ class TaskbarDelegateTest : SysuiTestCase() {
     @Mock lateinit var mStatusBarStateController: StatusBarStateController
     @Mock lateinit var mDisplayTracker: DisplayTracker
     @Mock lateinit var mHandler: Handler
+    @Mock lateinit var mDisplaysWithDecorationsRepositoryCompat: DisplaysWithDecorationsRepositoryCompat
+    @Mock lateinit var mCoroutineDispatcher: CoroutineDispatcher
 
     @Before
     fun setup() {
@@ -84,6 +91,8 @@ class TaskbarDelegateTest : SysuiTestCase() {
                 mStatusBarKeyguardViewManager,
                 mStatusBarStateController,
                 mHandler,
+                { mock(PerDisplayRepository::class.java) as PerDisplayRepository<SysUiState> },
+                { mock(AutoHideControllerStore::class.java) },
             )
         mTaskbarDelegate.setDependencies(
             mCommandQueue,
@@ -98,6 +107,8 @@ class TaskbarDelegateTest : SysuiTestCase() {
             mBackAnimation,
             mTaskStackChangeListeners,
             mDisplayTracker,
+            mDisplaysWithDecorationsRepositoryCompat,
+            mCoroutineDispatcher,
         )
     }
 

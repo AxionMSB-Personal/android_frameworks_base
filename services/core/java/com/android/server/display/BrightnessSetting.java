@@ -23,6 +23,7 @@ import android.os.Message;
 import android.util.Slog;
 
 import com.android.internal.annotations.GuardedBy;
+import com.android.server.display.persistence.PersistentDataStoreDelegate;
 
 import java.util.concurrent.CopyOnWriteArraySet;
 
@@ -35,7 +36,7 @@ public class BrightnessSetting {
 
     private static final int MSG_BRIGHTNESS_CHANGED = 1;
 
-    private final PersistentDataStore mPersistentDataStore;
+    private final PersistentDataStoreDelegate mPersistentDataStore;
     private final DisplayManagerService.SyncRoot mSyncRoot;
 
     private final LogicalDisplay mLogicalDisplay;
@@ -58,7 +59,7 @@ public class BrightnessSetting {
     private float mBrightness;
 
     BrightnessSetting(int userSerial,
-            @NonNull PersistentDataStore persistentDataStore,
+            @NonNull PersistentDataStoreDelegate persistentDataStore,
             @NonNull LogicalDisplay logicalDisplay,
             DisplayManagerService.SyncRoot syncRoot) {
         mPersistentDataStore = persistentDataStore;
@@ -122,6 +123,25 @@ public class BrightnessSetting {
                 mPersistentDataStore.setBrightness(mLogicalDisplay.getPrimaryDisplayDeviceLocked(),
                         brightness, mUserSerial
                 );
+            }
+            mBrightness = brightness;
+            int toSend = Float.floatToIntBits(mBrightness);
+            Message msg = mHandler.obtainMessage(MSG_BRIGHTNESS_CHANGED, toSend, 0);
+            mHandler.sendMessage(msg);
+        }
+    }
+
+    /**
+     * Reloads the brightness from the persistent data store for the current primary display
+     * device of the logical display and notifies listeners if it changed. Used when the
+     * underlying display device changes, e.g. on a device state transition.
+     */
+    public void reloadFromDisplayDevice() {
+        synchronized (mSyncRoot) {
+            final float brightness = mPersistentDataStore.getBrightness(
+                    mLogicalDisplay.getPrimaryDisplayDeviceLocked(), mUserSerial);
+            if (Float.isNaN(brightness) || brightness == mBrightness) {
+                return;
             }
             mBrightness = brightness;
             int toSend = Float.floatToIntBits(mBrightness);

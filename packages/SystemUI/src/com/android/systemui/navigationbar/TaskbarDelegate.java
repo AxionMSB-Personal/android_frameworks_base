@@ -37,6 +37,7 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_I
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NAV_BAR_HIDDEN;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_OVERVIEW_DISABLED;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_SCREEN_PINNING;
+import static com.android.window.flags.Flags.enableSysDecorsCallbacksViaWm;
 
 import android.app.StatusBarManager;
 import android.app.StatusBarManager.NavbarFlags;
@@ -50,6 +51,7 @@ import android.os.Handler;
 import android.os.RemoteException;
 import android.os.Trace;
 import android.util.Log;
+import android.util.SparseArray;
 import android.view.Display;
 import android.view.View;
 import android.view.WindowInsets;
@@ -60,12 +62,16 @@ import android.view.WindowInsetsController.Behavior;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.app.displaylib.DisplayDecorationListener;
+import com.android.app.displaylib.DisplaysWithDecorationsRepositoryCompat;
 import com.android.internal.statusbar.LetterboxDetails;
 import com.android.internal.view.AppearanceRegion;
+import com.android.app.displaylib.PerDisplayRepository;
 import com.android.systemui.Dumpable;
 import com.android.systemui.LauncherProxyService;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.Background;
+import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.dump.DumpManager;
 import com.android.systemui.model.SysUiState;
 import com.android.systemui.navigationbar.gestural.EdgeBackGestureHandler;
@@ -80,11 +86,16 @@ import com.android.systemui.statusbar.AutoHideUiElement;
 import com.android.systemui.statusbar.CommandQueue;
 import com.android.systemui.statusbar.StatusBarState;
 import com.android.systemui.statusbar.phone.AutoHideController;
+import com.android.systemui.statusbar.phone.AutoHideControllerStore;
 import com.android.systemui.statusbar.phone.LightBarController;
 import com.android.systemui.statusbar.phone.LightBarTransitionsController;
 import com.android.systemui.statusbar.phone.StatusBarKeyguardViewManager;
 import com.android.wm.shell.back.BackAnimation;
 import com.android.wm.shell.pip.Pip;
+
+import dagger.Lazy;
+
+import kotlinx.coroutines.CoroutineDispatcher;
 
 import java.io.PrintWriter;
 import java.util.Optional;
@@ -115,6 +126,11 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
     private int mDefaultDisplayId;
     @NavbarFlags
     private int mNavbarFlags;
+    private final Lazy<PerDisplayRepository<SysUiState>> mPerDisplaySysUiStateRepository;
+    private final Lazy<AutoHideControllerStore> mAutoHideControllerStore;
+    /** Transient taskbar state of connected displays, keyed by display id. */
+    private final SparseArray<SecondaryDisplayAutoHideUiElement> mSecondaryAutoHideUiElements =
+            new SparseArray<>();
     private final NavBarHelper.NavbarTaskbarStateUpdater mNavbarTaskbarStateUpdater =
             new NavBarHelper.NavbarTaskbarStateUpdater() {
                 @Override
@@ -188,12 +204,61 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
     private DisplayTracker mDisplayTracker;
     private final Handler mBgHandler;
 
+    private final DisplayDecorationListener mDisplayDecorationListener =
+            new DisplayDecorationListener() {
+                @Override
+                public void onDisplayRemoved(int displayId) {
+                    mEdgeBackGestureHandler.onDisplayRemoveSystemDecorations(displayId);
+                    if (mLauncherProxyService.getProxy() == null) {
+                        return;
+                    }
+
+                    try {
+                        mLauncherProxyService.getProxy().onDisplayRemoved(displayId);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "onDisplayRemoved() failed", e);
+                    }
+                }
+
+                @Override
+                public void onDisplayRemoveSystemDecorations(int displayId) {
+                    mEdgeBackGestureHandler.onDisplayRemoveSystemDecorations(displayId);
+                    if (mLauncherProxyService.getProxy() == null) {
+                        return;
+                    }
+
+                    try {
+                        mLauncherProxyService.getProxy()
+                                .onDisplayRemoveSystemDecorations(displayId);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "onDisplaySystemDecorationsRemoved() failed", e);
+                    }
+                }
+
+                @Override
+                public void onDisplayAddSystemDecorations(int displayId) {
+                    mEdgeBackGestureHandler.onDisplayAddSystemDecorations(displayId);
+                    if (mLauncherProxyService.getProxy() == null) {
+                        return;
+                    }
+
+                    try {
+                        mLauncherProxyService.getProxy().onDisplayAddSystemDecorations(displayId);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "onDisplayAddSystemDecorations() failed", e);
+                    }
+                }};
+
     @Inject
     public TaskbarDelegate(Context context,
             LightBarTransitionsController.Factory lightBarTransitionsControllerFactory,
             StatusBarKeyguardViewManager statusBarKeyguardViewManager,
             StatusBarStateController statusBarStateController,
-            @Background Handler bgHandler) {
+            @Background Handler bgHandler,
+            Lazy<PerDisplayRepository<SysUiState>> perDisplaySysUiStateRepository,
+            Lazy<AutoHideControllerStore> autoHideControllerStore) {
+        mPerDisplaySysUiStateRepository = perDisplaySysUiStateRepository;
+        mAutoHideControllerStore = autoHideControllerStore;
         mLightBarTransitionsControllerFactory = lightBarTransitionsControllerFactory;
 
         mContext = context;
@@ -217,7 +282,9 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
             Optional<Pip> pipOptional,
             BackAnimation backAnimation,
             TaskStackChangeListeners taskStackChangeListeners,
-            DisplayTracker displayTracker) {
+            DisplayTracker displayTracker,
+            DisplaysWithDecorationsRepositoryCompat displaysWithDecorationsRepositoryCompat,
+            @Main CoroutineDispatcher mainCoroutineDispatcher) {
         // TODO: adding this in the ctor results in a dagger dependency cycle :(
         mCommandQueue = commandQueue;
         mLauncherProxyService = launcherProxyService;
@@ -233,51 +300,26 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
         mTaskStackChangeListeners = taskStackChangeListeners;
         mEdgeBackGestureHandler = navBarHelper.getEdgeBackGestureHandler();
         mDisplayTracker = displayTracker;
+        if (enableSysDecorsCallbacksViaWm()) {
+            displaysWithDecorationsRepositoryCompat.registerDisplayDecorationListener(
+                    mDisplayDecorationListener, mainCoroutineDispatcher);
+        }
     }
 
     @Override
     public void onDisplayAddSystemDecorations(int displayId) {
-        CommandQueue.Callbacks.super.onDisplayAddSystemDecorations(displayId);
-        mEdgeBackGestureHandler.onDisplayAddSystemDecorations(displayId);
-        if (mLauncherProxyService.getProxy() == null) {
-            return;
-        }
-
-        try {
-            mLauncherProxyService.getProxy().onDisplayAddSystemDecorations(displayId);
-        } catch (RemoteException e) {
-            Log.e(TAG, "onDisplayAddSystemDecorations() failed", e);
-        }
+        mDisplayDecorationListener.onDisplayAddSystemDecorations(displayId);
     }
 
     @Override
     public void onDisplayRemoved(int displayId) {
-        CommandQueue.Callbacks.super.onDisplayRemoved(displayId);
-        mEdgeBackGestureHandler.onDisplayRemoveSystemDecorations(displayId);
-        if (mLauncherProxyService.getProxy() == null) {
-            return;
-        }
-
-        try {
-            mLauncherProxyService.getProxy().onDisplayRemoved(displayId);
-        } catch (RemoteException e) {
-            Log.e(TAG, "onDisplayRemoved() failed", e);
-        }
+        mDisplayDecorationListener.onDisplayRemoved(displayId);
+        mSecondaryAutoHideUiElements.remove(displayId);
     }
 
     @Override
     public void onDisplayRemoveSystemDecorations(int displayId) {
-        CommandQueue.Callbacks.super.onDisplayRemoveSystemDecorations(displayId);
-        mEdgeBackGestureHandler.onDisplayRemoveSystemDecorations(displayId);
-        if (mLauncherProxyService.getProxy() == null) {
-            return;
-        }
-
-        try {
-            mLauncherProxyService.getProxy().onDisplayRemoveSystemDecorations(displayId);
-        } catch (RemoteException e) {
-            Log.e(TAG, "onDisplaySystemDecorationsRemoved() failed", e);
-        }
+        mDisplayDecorationListener.onDisplayRemoveSystemDecorations(displayId);
     }
 
     // Separated into a method to keep setDependencies() clean/readable.
@@ -349,7 +391,7 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
     }
 
     void addPipExclusionBoundsChangeListener(Pip pip) {
-        pip.addPipExclusionBoundsChangeListener(mPipListener);
+        pip.addPipExclusionBoundsChangeListener(mContext.getMainExecutor(), mPipListener);
     }
 
     void removePipExclusionBoundsChangeListener(Pip pip) {
@@ -503,20 +545,42 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
 
     @Override
     public void setImeWindowStatus(int displayId, @ImeWindowVisibility int vis,
-            @BackDispositionMode int backDisposition, boolean showImeSwitcher) {
+            @BackDispositionMode int backDisposition, boolean showImeSwitcherButton) {
         if (displayId != mDefaultDisplayId) {
+            updateSecondaryDisplayImeFlags(displayId, vis, backDisposition,
+                    showImeSwitcherButton);
             return;
         }
 
         final boolean isImeVisible = mNavBarHelper.isImeVisible(vis);
         final int flags = Utilities.updateNavbarFlagsFromIme(mNavbarFlags, backDisposition,
-                isImeVisible, showImeSwitcher);
+                isImeVisible, showImeSwitcherButton);
         if (flags == mNavbarFlags) {
             return;
         }
 
         mNavbarFlags = flags;
         updateSysuiFlags();
+    }
+
+    /**
+     * Taskbars on connected displays are created by Launcher, so propagate the IME state of
+     * those displays to their own {@link SysUiState}. Otherwise the taskbar keeps intercepting
+     * touches meant for the IME drawn navigation bar (e.g. the IME dismiss button).
+     */
+    private void updateSecondaryDisplayImeFlags(int displayId, @ImeWindowVisibility int vis,
+            @BackDispositionMode int backDisposition, boolean showImeSwitcherButton) {
+        final SysUiState state = mPerDisplaySysUiStateRepository.get().get(displayId);
+        if (state == null) {
+            return;
+        }
+        final int flags = Utilities.updateNavbarFlagsFromIme(0, backDisposition,
+                mNavBarHelper.isImeVisible(vis), showImeSwitcherButton);
+        state.setFlag(SYSUI_STATE_IME_VISIBLE, (flags & NAVBAR_IME_VISIBLE) != 0)
+                .setFlag(SYSUI_STATE_IME_SWITCHER_BUTTON_VISIBLE,
+                        (flags & NAVBAR_IME_SWITCHER_BUTTON_VISIBLE) != 0)
+                .setFlag(SYSUI_STATE_BACK_DISMISS_IME, (flags & NAVBAR_BACK_DISMISS_IME) != 0)
+                .commitUpdate();
     }
 
     @Override
@@ -569,10 +633,11 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
 
     @Override
     public void showTransient(int displayId, @InsetsType int types, boolean isGestureOnSystemBar) {
-        if (displayId != mDefaultDisplayId) {
+        if ((types & WindowInsets.Type.navigationBars()) == 0) {
             return;
         }
-        if ((types & WindowInsets.Type.navigationBars()) == 0) {
+        if (displayId != mDefaultDisplayId) {
+            setSecondaryDisplayTransient(displayId, true);
             return;
         }
         if (!mTaskbarTransientShowing) {
@@ -583,10 +648,11 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
 
     @Override
     public void abortTransient(int displayId, @InsetsType int types) {
-        if (displayId != mDefaultDisplayId) {
+        if ((types & WindowInsets.Type.navigationBars()) == 0) {
             return;
         }
-        if ((types & WindowInsets.Type.navigationBars()) == 0) {
+        if (displayId != mDefaultDisplayId) {
+            setSecondaryDisplayTransient(displayId, false);
             return;
         }
         clearTransient();
@@ -633,6 +699,55 @@ public class TaskbarDelegate implements CommandQueue.Callbacks,
     @Override
     public void appTransitionFinished(int displayId) {
         appTransitionPending(false);
+    }
+
+    /**
+     * Taskbars on connected displays are created by Launcher, so nothing would ever ask WM to
+     * hide their transient bars again (e.g. after the power button panic gesture). Hand them to
+     * the {@link AutoHideController} of their display instead.
+     */
+    private void setSecondaryDisplayTransient(int displayId, boolean showing) {
+        SecondaryDisplayAutoHideUiElement element = mSecondaryAutoHideUiElements.get(displayId);
+        if (element == null) {
+            if (!showing) {
+                return;
+            }
+            final AutoHideController controller =
+                    mAutoHideControllerStore.get().forDisplay(displayId);
+            if (controller == null) {
+                return;
+            }
+            element = new SecondaryDisplayAutoHideUiElement(controller);
+            mSecondaryAutoHideUiElements.put(displayId, element);
+        }
+        element.mTransientShowing = showing;
+        if (showing) {
+            element.mController.touchAutoHide();
+        }
+    }
+
+    private static class SecondaryDisplayAutoHideUiElement implements AutoHideUiElement {
+        final AutoHideController mController;
+        boolean mTransientShowing;
+
+        SecondaryDisplayAutoHideUiElement(AutoHideController controller) {
+            mController = controller;
+            mController.setNavigationBar(this);
+        }
+
+        @Override
+        public void synchronizeState() {
+        }
+
+        @Override
+        public boolean isVisible() {
+            return mTransientShowing;
+        }
+
+        @Override
+        public void hide() {
+            mTransientShowing = false;
+        }
     }
 
     private void clearTransient() {

@@ -114,6 +114,14 @@ public class UsbServiceTest {
         when(mContext.getResources()).thenReturn(mResources);
         when(mResources.getBoolean(anyInt())).thenReturn(false);
 
+        when(mUsbPortManager.enableUsbData(
+                        eq(TEST_PORT_ID),
+                        anyBoolean(),
+                        eq(TEST_TRANSACTION_ID),
+                        eq(mCallback),
+                        any()))
+                .thenReturn(true);
+
         mUsbService =
                 new UsbService(
                         mContext,

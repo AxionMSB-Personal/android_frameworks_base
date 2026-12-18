@@ -125,6 +125,9 @@ public class HidlToAidlSensorAdapter extends Sensor implements IHwBinder.DeathRe
     public void serviceDied(long cookie) {
         Slog.d(TAG, "Face HAL died.");
         mDaemon = null;
+        mSession = null;
+        mCurrentUserId = UserHandle.USER_NULL;
+        onBinderDied();
     }
 
     @Override
@@ -250,7 +253,11 @@ public class HidlToAidlSensorAdapter extends Sensor implements IHwBinder.DeathRe
     }
 
     private FaceUpdateActiveUserClient getFaceUpdateActiveUserClient(int userId) {
-        return new FaceUpdateActiveUserClient(getContext(), this::getIBiometricsFace,
+        return new FaceUpdateActiveUserClient(getContext(), () -> {
+                    // Register the HIDL callback before the HAL activates a user.
+                    getSession();
+                    return getIBiometricsFace();
+                },
                 mUserStartedCallback, userId, TAG, getSensorProperties().sensorId,
                 BiometricLogger.ofUnknown(getContext(), getHandler()), getBiometricContext(),
                 !getFaceUtilsInstance().getBiometricsForUser(getContext(), userId).isEmpty(),

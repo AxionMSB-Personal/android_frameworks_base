@@ -21,6 +21,7 @@ import android.content.pm.PackageManager
 import android.content.pm.SharedLibraryInfo
 import android.content.pm.VersionedPackage
 import android.os.Build
+import android.os.Process
 import android.os.UserHandle
 import android.os.storage.StorageManager
 import android.util.ArrayMap
@@ -131,7 +132,7 @@ class SharedLibrariesImplTest {
         doAnswer { mComputer }.`when`(mPms).snapshotComputer()
         doAnswer { STATIC_LIB_PACKAGE_NAME }.`when`(mComputer).resolveInternalPackageName(
             eq(STATIC_LIB_DECLARING_PACKAGE_NAME), eq(STATIC_LIB_VERSION))
-        whenever(mDeletePackageHelper.deletePackageX(any(), any(), any(), any(), any()))
+        whenever(mDeletePackageHelper.deletePackageX(any(), any(), any(), any(), any(), any()))
             .thenReturn(PackageManager.DELETE_SUCCEEDED)
         whenever(mMockSystem.mocks().injector.compatibility).thenReturn(mPlatformCompat)
         wheneverStatic { HexEncoding.decode(STATIC_LIB_NAME, false) }
@@ -240,7 +241,7 @@ class SharedLibrariesImplTest {
             Long.MAX_VALUE, 0)
 
         verify(mDeletePackageHelper)
-            .deletePackageX(eq(STATIC_LIB_PACKAGE_NAME), any(), any(), any(), any())
+            .deletePackageX(eq(STATIC_LIB_PACKAGE_NAME), any(), any(), any(), any(), any())
     }
 
     @Test
@@ -251,7 +252,8 @@ class SharedLibrariesImplTest {
         val scanRequest = ScanRequest(parsedPackage, null, null, null, null,
             null, null, null, 0, 0, false, null, null, false)
         val scanResult = ScanResult(scanRequest, null, false, 0, null, null, null)
-        var installRequest = InstallRequest(parsedPackage, 0, 0, UserHandle(0), scanResult, null)
+        var installRequest =
+            InstallRequest(parsedPackage, 0, 0, UserHandle(0), scanResult, null, null, false)
 
         val latestInfoSetting =
             mSharedLibrariesImpl.getStaticSharedLibLatestVersionSetting(installRequest)!!
@@ -281,7 +283,8 @@ class SharedLibrariesImplTest {
         val scanRequest = ScanRequest(parsedPackage5, null, null, null, null,
             null, null, null, 0, 0, false, null, null, false)
         val scanResult = ScanResult(scanRequest, null, false, 0, null, null, null)
-        val installRequest = InstallRequest(parsedPackage5, 0, 0, UserHandle(0), scanResult, null)
+        val installRequest =
+            InstallRequest(parsedPackage5, 0, 0, UserHandle(0), scanResult, null, null, false)
 
         // This should still return the PackageSetting for version 10, because they share
         // the same package name, and we need to check signatures against it.
@@ -367,7 +370,8 @@ class SharedLibrariesImplTest {
     fun getAllowedSharedLibInfos_withStaticSharedLibInfo() {
         val testInfo = libOfStatic(TEST_LIB_PACKAGE_NAME, TEST_LIB_NAME, 1L)
         val scanResult = ScanResult(mock(), null, false, 0, null, testInfo, null)
-        var installRequest = InstallRequest(mock(), 0, 0, UserHandle(0), scanResult, null)
+        var installRequest =
+            InstallRequest(mock(), 0, 0, UserHandle(0), scanResult, null, null, false)
 
         val allowedInfos = mSharedLibrariesImpl.getAllowedSharedLibInfos(installRequest)
 
@@ -390,7 +394,8 @@ class SharedLibrariesImplTest {
             null, null, null, 0, 0, false, null, null, false)
         val scanResult = ScanResult(scanRequest, packageSetting, false, 0, null, null,
             listOf(testInfo))
-        var installRequest = InstallRequest(parsedPackage, 0, 0, UserHandle(0), scanResult, null)
+        var installRequest =
+            InstallRequest(parsedPackage, 0, 0, UserHandle(0), scanResult, null, null, false)
 
         val allowedInfos = mSharedLibrariesImpl.getAllowedSharedLibInfos(installRequest)
 

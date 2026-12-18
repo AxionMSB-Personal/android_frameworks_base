@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
@@ -54,7 +56,15 @@ fun BatteryWithPercent(
 
     val textStyle =
         with(LocalDensity.current) {
-            BatteryViewModel.getStatusBarBatteryTextStyle(LocalContext.current)
+            BatteryViewModel.getStatusBarBatteryTextStyle(LocalContext.current).copy(
+                platformStyle = PlatformTextStyle(
+                    includeFontPadding = false
+                ),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                )
+            )
         }
 
     var bounds by remember { mutableStateOf(Rect()) }
@@ -91,6 +101,7 @@ fun BatteryWithPercent(
                     color = colorProducer,
                     style = textStyle,
                     maxLines = 1,
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
             }
         }

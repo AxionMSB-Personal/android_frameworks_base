@@ -229,6 +229,10 @@ public class FaceProvider implements IBinder.DeathRecipient, ServiceProvider {
     }
 
     private void initSensors(boolean resetLockoutRequiresChallenge, SensorProps[] props) {
+        if (props == null) {
+            Slog.wtfStack(TAG, "Face properties is null");
+            return;
+        }
         if (resetLockoutRequiresChallenge) {
             Slog.d(getTag(), "Adding HIDL configs");
             for (SensorProps prop : props) {
@@ -255,8 +259,9 @@ public class FaceProvider implements IBinder.DeathRecipient, ServiceProvider {
                             mContext.getOpPackageName());
                 });
         sensor.init(mLockoutResetDispatcher, this);
-        final int userId = sensor.getLazySession().get() == null ? UserHandle.USER_NULL :
-                sensor.getLazySession().get().getUserId();
+        // A new HIDL sensor has no active user yet. Connecting its lazy session here
+        // can post cleanup to FaceHandler before addSensor publishes the sensor.
+        final int userId = UserHandle.USER_NULL;
         mFaceSensors.addSensor(sensorId, sensor, userId,
                 new SynchronousUserSwitchObserver() {
                     @Override
@@ -340,11 +345,7 @@ public class FaceProvider implements IBinder.DeathRecipient, ServiceProvider {
 
         for (int i = 0; i < mFaceSensors.size(); i++) {
             final int sensorId = mFaceSensors.keyAt(i);
-            if (Flags.internalCleanupForAllProfiles()) {
-                processFaceForProfiles(sensorId);
-            } else {
-                scheduleLoadAuthenticatorIds(sensorId);
-            }
+            processFaceForProfiles(sensorId);
             scheduleInternalCleanup(sensorId, ActivityManager.getCurrentUser(),
                     null /* callback */);
         }

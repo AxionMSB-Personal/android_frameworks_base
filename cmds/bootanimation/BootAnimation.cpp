@@ -47,6 +47,7 @@
 #include <android-base/properties.h>
 
 #include <ui/DisplayMode.h>
+#include <ui/DisplayState.h>
 #include <ui/PixelFormat.h>
 #include <ui/Rect.h>
 #include <ui/Region.h>
@@ -60,6 +61,7 @@
 #include <EGL/eglext.h>
 
 #include "BootAnimation.h"
+#include "BootAnimationShaders.h"
 
 #include <com_android_graphics_bootanimation_flags.h>
 
@@ -109,6 +111,7 @@ static const int TEXT_MISSING_VALUE = INT_MIN;
 static const char EXIT_PROP_NAME[] = "service.bootanim.exit";
 static const char PROGRESS_PROP_NAME[] = "service.bootanim.progress";
 static const char CLOCK_ENABLED_PROP_NAME[] = "persist.sys.bootanim.clock.enabled";
+static const char DECODE_RGB565_PROP_NAME[] = "persist.sys.bootanim.decode.rgb565";
 static const int ANIM_ENTRY_NAME_MAX = ANIM_PATH_MAX + 1;
 static const int MAX_CHECK_EXIT_INTERVAL_US = 50000;
 static constexpr size_t TEXT_POS_LEN_MAX = 16;
@@ -121,67 +124,6 @@ static const char U_END_COLOR_PREFIX[] = "uEndColor";
 static const char U_COLOR_PROGRESS[] = "uColorProgress";
 static const char A_UV[] = "aUv";
 static const char A_POSITION[] = "aPosition";
-static const char VERTEX_SHADER_SOURCE[] = R"(
-    precision mediump float;
-    attribute vec4 aPosition;
-    attribute highp vec2 aUv;
-    varying highp vec2 vUv;
-    void main() {
-        gl_Position = aPosition;
-        vUv = aUv;
-    })";
-static const char IMAGE_FRAG_DYNAMIC_COLORING_SHADER_SOURCE[] = R"(
-    precision mediump float;
-    const float cWhiteMaskThreshold = 0.05;
-    uniform sampler2D uTexture;
-    uniform float uFade;
-    uniform float uColorProgress;
-    uniform vec3 uStartColor0;
-    uniform vec3 uStartColor1;
-    uniform vec3 uStartColor2;
-    uniform vec3 uStartColor3;
-    uniform vec3 uEndColor0;
-    uniform vec3 uEndColor1;
-    uniform vec3 uEndColor2;
-    uniform vec3 uEndColor3;
-    varying highp vec2 vUv;
-    void main() {
-        vec4 mask = texture2D(uTexture, vUv);
-        float r = mask.r;
-        float g = mask.g;
-        float b = mask.b;
-        float a = mask.a;
-        // If all channels have values, render pixel as a shade of white.
-        float useWhiteMask = step(cWhiteMaskThreshold, r)
-            * step(cWhiteMaskThreshold, g)
-            * step(cWhiteMaskThreshold, b)
-            * step(cWhiteMaskThreshold, a);
-        vec3 color = r * mix(uStartColor0, uEndColor0, uColorProgress)
-                + g * mix(uStartColor1, uEndColor1, uColorProgress)
-                + b * mix(uStartColor2, uEndColor2, uColorProgress)
-                + a * mix(uStartColor3, uEndColor3, uColorProgress);
-        color = mix(color, vec3((r + g + b + a) * 0.25), useWhiteMask);
-        gl_FragColor = vec4(color.x, color.y, color.z, (1.0 - uFade));
-    })";
-static const char IMAGE_FRAG_SHADER_SOURCE[] = R"(
-    precision mediump float;
-    uniform sampler2D uTexture;
-    uniform float uFade;
-    varying highp vec2 vUv;
-    void main() {
-        vec4 color = texture2D(uTexture, vUv);
-        gl_FragColor = vec4(color.x, color.y, color.z, (1.0 - uFade)) * color.a;
-    })";
-static const char TEXT_FRAG_SHADER_SOURCE[] = R"(
-    precision mediump float;
-    uniform sampler2D uTexture;
-    uniform vec4 uCropArea;
-    varying highp vec2 vUv;
-    void main() {
-        vec2 uv = vec2(mix(uCropArea.x, uCropArea.z, vUv.x),
-                       mix(uCropArea.y, uCropArea.w, vUv.y));
-        gl_FragColor = texture2D(uTexture, uv);
-    })";
 
 static GLfloat quadPositions[] = {
     -0.5f, -0.5f,
@@ -259,7 +201,7 @@ void BootAnimation::binderDied(const wp<IBinder>&) {
 }
 
 static void* decodeImage(const void* encodedData, size_t dataLength, AndroidBitmapInfo* outInfo,
-    bool premultiplyAlpha) {
+    bool premultiplyAlpha, bool decodeOpaque565) {
     ATRACE_CALL();
     AImageDecoder* decoder = nullptr;
     AImageDecoder_createFromBuffer(encodedData, dataLength, &decoder);
@@ -271,6 +213,11 @@ static void* decodeImage(const void* encodedData, size_t dataLength, AndroidBitm
     outInfo->width = AImageDecoderHeaderInfo_getWidth(info);
     outInfo->height = AImageDecoderHeaderInfo_getHeight(info);
     outInfo->format = AImageDecoderHeaderInfo_getAndroidBitmapFormat(info);
+    if (decodeOpaque565
+        && AImageDecoderHeaderInfo_getAlphaFlags(info) == ANDROID_BITMAP_FLAGS_ALPHA_OPAQUE) {
+        AImageDecoder_setAndroidBitmapFormat(decoder, ANDROID_BITMAP_FORMAT_RGB_565);
+        outInfo->format = ANDROID_BITMAP_FORMAT_RGB_565;
+    }
     outInfo->stride = AImageDecoder_getMinimumStride(decoder);
     outInfo->flags = 0;
 
@@ -299,7 +246,7 @@ status_t BootAnimation::initTexture(Texture* texture, AssetManager& assets,
 
     AndroidBitmapInfo bitmapInfo;
     void* pixels = decodeImage(asset->getBuffer(false), asset->getLength(), &bitmapInfo,
-        premultiplyAlpha);
+        premultiplyAlpha, mDecodeOpaqueImageTo565);
     auto pixelDeleter = std::unique_ptr<void, decltype(free)*>{ pixels, free };
 
     asset->close();
@@ -352,7 +299,7 @@ status_t BootAnimation::initTexture(FileMap* map, int* width, int* height,
     ATRACE_CALL();
     AndroidBitmapInfo bitmapInfo;
     void* pixels = decodeImage(map->getDataPtr(), map->getDataLength(), &bitmapInfo,
-        premultiplyAlpha);
+        premultiplyAlpha, mDecodeOpaqueImageTo565);
     auto pixelDeleter = std::unique_ptr<void, decltype(free)*>{ pixels, free };
 
     // FileMap memory is never released until application exit.
@@ -507,6 +454,29 @@ ui::Size BootAnimation::limitSurfaceSize(int width, int height) const {
     return limited;
 }
 
+// Returns the size BootAnimation should render at. SurfaceFlinger's active
+// DisplayMode is the panel's physical resolution, but WindowManager may have
+// imposed a smaller layer-stack-space rect via setDisplayProjection (e.g. the
+// SystemUI resolution override on an 8K TV). Layers larger than the
+// layer-stack-space rect are clipped by SurfaceFlinger, so render at whichever
+// is in effect right now, constrained to the surface size limits.
+ui::Size BootAnimation::getEffectiveResolution(const sp<IBinder>& displayToken,
+                                               const ui::Size& physicalResolution) const {
+    ui::DisplayState state;
+    ui::Size result;
+    if (SurfaceComposerClient::getDisplayState(displayToken, &state) != NO_ERROR) {
+        result = physicalResolution;
+    } else if (state.layerStackSpaceRect.width <= 0 || state.layerStackSpaceRect.height <= 0) {
+        result = physicalResolution;
+    } else {
+        result = state.layerStackSpaceRect;
+    }
+
+    result = limitSurfaceSize(result.width, result.height);
+
+    return result;
+}
+
 status_t BootAnimation::readyToRun() {
     ATRACE_CALL();
     mAssets.addDefaultAssets();
@@ -559,9 +529,11 @@ status_t BootAnimation::initDisplaysAndSurfaces() {
         if (error != NO_ERROR) {
             return error;
         }
-        ui::Size resolution = displayMode.resolution;
-        // Clamp each surface to max size
-        resolution = limitSurfaceSize(resolution.width, resolution.height);
+        display.physicalResolution = displayMode.resolution;
+        // Honor any WindowManager layer-stack-space override that's already in
+        // effect (otherwise SurfaceFlinger clips our surface to it).
+        ui::Size resolution = getEffectiveResolution(display.displayToken,
+                                                    display.physicalResolution);
         // Create the native surface
         display.surfaceControl =
                 session()->createSurface(String8("BootAnimation"), resolution.width,
@@ -1426,6 +1398,8 @@ bool BootAnimation::movie() {
         }
     }
 
+    mDecodeOpaqueImageTo565 = android::base::GetBoolProperty(DECODE_RGB565_PROP_NAME, false);
+
     // Blend required to draw time on top of animation frames.
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_DITHER);
@@ -1767,6 +1741,25 @@ void BootAnimation::processDisplayEvents() {
     // This will poll mDisplayEventReceiver and if there are new events it'll call
     // displayEventCallback synchronously.
     mLooper->pollOnce(0);
+    checkAndApplyResolutionOverride();
+}
+
+// SurfaceFlinger does not emit an event when WindowManager applies a
+// setDisplayProjection override (the only DisplayEventReceiver event types
+// cover VSYNC, hotplug, and mode change). Poll the current layer-stack-space
+// rect once per frame and resize our buffer to match if it has changed.
+void BootAnimation::checkAndApplyResolutionOverride() {
+    ATRACE_CALL();
+    for (auto& display : mDisplays) {
+        const ui::Size effective =
+                getEffectiveResolution(display.displayToken, display.physicalResolution);
+        if (effective.width == display.width && effective.height == display.height) {
+            continue;
+        }
+        SLOGV("Effective resolution changed to [%dx%d] from [%dx%d]",
+              effective.width, effective.height, display.width, display.height);
+        resizeSurface(effective.width, effective.height, display);
+    }
 }
 
 void BootAnimation::handleViewport(nsecs_t timestep, const Display& display) {

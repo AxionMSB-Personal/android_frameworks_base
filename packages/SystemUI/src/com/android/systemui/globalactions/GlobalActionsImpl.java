@@ -61,9 +61,17 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
     }
 
     @Override
-    public void showGlobalActions(GlobalActionsManager manager) {
+    public void showOrHideGlobalActions(GlobalActionsManager manager) {
         if (mDisabled) return;
         mGlobalActionsDialog.showOrHideDialog(mKeyguardStateController.isShowing(),
+                mDeviceProvisionedController.isDeviceProvisioned(), null /* view */,
+                mContext.getDisplayId());
+    }
+
+    @Override
+    public void showGlobalActions(GlobalActionsManager manager) {
+        if (mDisabled) return;
+        mGlobalActionsDialog.showDialog(mKeyguardStateController.isShowing(),
                 mDeviceProvisionedController.isDeviceProvisioned(), null /* view */,
                 mContext.getDisplayId());
     }
@@ -73,7 +81,6 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
         mShutdownUi.showShutdownUi(isReboot, reason, rebootCustom);
         mShadeController.instantCollapseShade();
     }
-
     @Override
     public void disable(int displayId, int state1, int state2, boolean animate) {
         final boolean disabled = (state2 & DISABLE2_GLOBAL_ACTIONS) != 0;
