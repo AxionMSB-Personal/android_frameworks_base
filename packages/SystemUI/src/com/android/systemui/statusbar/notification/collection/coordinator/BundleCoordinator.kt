@@ -58,13 +58,11 @@ import com.android.systemui.statusbar.notification.shared.NmContextualDisplay
 import com.android.systemui.util.time.SystemClock
 import java.util.concurrent.Executor
 import com.android.systemui.statusbar.notification.shared.NotificationBundleUi
-import com.android.systemui.statusbar.notification.stack.BUCKET_ESSENTIAL
 import com.android.systemui.statusbar.notification.stack.BUCKET_NEWS
 import com.android.systemui.statusbar.notification.stack.BUCKET_PROMO
 import com.android.systemui.statusbar.notification.stack.BUCKET_RECS
 import com.android.systemui.statusbar.notification.stack.BUCKET_SOCIAL
-import com.android.systemui.statusbar.notification.headsup.HeadsUpManager
-import com.axion.systemui.statusbar.notification.collection.provider.EssentialProvider
+import com.axion.systemui.essentials.AxEssentialCoordinator
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -83,16 +81,8 @@ constructor(
     @Background private val backgroundExecutor: Executor,
     private val userTracker: UserTracker,
     private val broadcastDispatcher: BroadcastDispatcher,
-    private val essentialProvider: EssentialProvider,
-    private val headsUpManager: HeadsUpManager,
+    private val axEssentialCoordinator: AxEssentialCoordinator,
 ) : Coordinator {
-
-    val essentialSectioner =
-        object : NotifSectioner("Essential", BUCKET_ESSENTIAL) {
-            override fun isInSection(entry: PipelineEntry): Boolean {
-                return entry is BundleEntry && entry.key == BundleSpec.ESSENTIAL.key
-            }
-        }
 
     val bundler =
         object : NotifBundler("NotifBundler") {
@@ -113,9 +103,8 @@ constructor(
              * ListEntry should not be bundled
              */
             override fun getBundleIdOrNull(entry: ListEntry): String? {
-                if (isEssentialEntry(entry)) {
-                    if (isHeadsUpEntry(entry)) return null
-                    return BundleSpec.ESSENTIAL.key
+                if (axEssentialCoordinator.isEssentialEntry(entry)) {
+                    return axEssentialCoordinator.getEssentialBundleId(entry)
                 }
                 if (isFromDebugApp(entry)) {
                     return BundleSpec.RECOMMENDED.key
@@ -129,26 +118,6 @@ constructor(
                     return getBundleIdForNotifEntry(summary)
                 }
                 return getBundleIdForNotifEntry(entry as NotificationEntry)
-            }
-
-            private fun isHeadsUpEntry(entry: ListEntry): Boolean {
-                if (entry is GroupEntry) {
-                    return entry.children.any { child ->
-                        headsUpManager.isHeadsUpEntry(child.key)
-                    }
-                }
-                return headsUpManager.isHeadsUpEntry(entry.key)
-            }
-
-            private fun isEssentialEntry(entry: ListEntry): Boolean {
-                if (entry is GroupEntry) {
-                    return entry.children.any { child ->
-                        essentialProvider.isEssentialNotification(child)
-                    }
-                }
-                return essentialProvider.isEssentialNotification(
-                    entry as? NotificationEntry
-                )
             }
 
             private fun isFromDebugApp(entry: ListEntry): Boolean {

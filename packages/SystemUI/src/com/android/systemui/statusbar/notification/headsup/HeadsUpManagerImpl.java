@@ -35,8 +35,7 @@ import com.android.internal.logging.UiEvent;
 import com.android.internal.logging.UiEventLogger;
 import com.android.internal.policy.SystemBarUtils;
 import com.android.systemui.EventLogTags;
-import com.axion.systemui.statusbar.notification.EssentialNotification;
-import com.axion.systemui.statusbar.notification.EssentialNotificationManager;
+import com.axion.systemui.essentials.AxEssentialCoordinator;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
@@ -113,7 +112,7 @@ public class HeadsUpManagerImpl
     private final GroupMembershipManager mGroupMembershipManager;
     private final List<OnHeadsUpPhoneListenerChange> mHeadsUpPhoneListeners = new ArrayList<>();
     private final VisualStabilityProvider mVisualStabilityProvider;
-    private final EssentialNotificationManager mEssentialNotificationManager;
+    private final AxEssentialCoordinator mAxEssentialCoordinator;
 
     private final SystemClock mSystemClock;
     @VisibleForTesting
@@ -187,9 +186,9 @@ public class HeadsUpManagerImpl
             JavaAdapter javaAdapter,
             ShadeInteractor shadeInteractor,
             AvalancheController avalancheController,
-            EssentialNotificationManager essentialNotificationManager) {
+            AxEssentialCoordinator axEssentialCoordinator) {
         mLogger = logger;
-        mEssentialNotificationManager = essentialNotificationManager;
+        mAxEssentialCoordinator = axEssentialCoordinator;
         mExecutor = executor;
         mSystemClock = systemClock;
         mContext = context;
@@ -749,7 +748,15 @@ public class HeadsUpManagerImpl
      * Returns if the given notification is snoozed or not.
      */
     public boolean isSnoozed(@NonNull String packageName) {
-        final String key = snoozeKey(packageName, mUser);
+        return isSnoozedByKey(snoozeKey(packageName, mUser));
+    }
+
+    @Override
+    public boolean isSnoozedForEntry(@NonNull NotificationEntry entry) {
+        return isSnoozedByKey(snoozeKey(mAxEssentialCoordinator.getSnoozePackageName(entry), mUser));
+    }
+
+    private boolean isSnoozedByKey(@NonNull String key) {
         Long snoozedUntil = mSnoozedPackages.get(key);
         if (snoozedUntil != null) {
             if (snoozedUntil > mSystemClock.elapsedRealtime()) {
@@ -774,8 +781,8 @@ public class HeadsUpManagerImpl
             if (entry == null) {
                 continue;
             }
-            String packageName = entry.mEntry.getSbn().getPackageName();
-            String snoozeKey = snoozeKey(packageName, mUser);
+            String snoozeKey =
+                    snoozeKey(mAxEssentialCoordinator.getSnoozePackageName(entry.mEntry), mUser);
             mLogger.logPackageSnoozed(snoozeKey);
             mSnoozedPackages.put(snoozeKey, mSystemClock.elapsedRealtime() + mSnoozeLengthMs);
         }
@@ -1146,14 +1153,9 @@ public class HeadsUpManagerImpl
             return true;
         }
 
-        NotificationEntry entry = headsUpEntry.mEntry;
-        if (entry != null) {
-            EssentialNotification essentialNotification = new EssentialNotification(
-                    entry.getSbn(), entry.getRanking(), true);
-            if (!mVisualStabilityProvider.isReorderingAllowed()
-                    && mEssentialNotificationManager.isEssentialNotification(essentialNotification)) {
-                return false;
-            }
+        if (mAxEssentialCoordinator.shouldKeepHeadsUpPinned(
+                headsUpEntry.mEntry, mVisualStabilityProvider.isReorderingAllowed())) {
+            return false;
         }
 
         if (headsUpEntry.mUserActionMayIndirectlyRemove) {

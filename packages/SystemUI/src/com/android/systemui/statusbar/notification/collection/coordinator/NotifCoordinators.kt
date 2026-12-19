@@ -26,6 +26,7 @@ import com.android.systemui.statusbar.notification.collection.listbuilder.plugga
 import com.android.systemui.statusbar.notification.collection.provider.SectionStyleProvider
 import com.android.systemui.statusbar.notification.shared.NotificationBundleUi
 import com.android.systemui.statusbar.notification.shared.NotificationMinimalism
+import com.axion.systemui.essentials.AxEssentialCoordinator
 import javax.inject.Inject
 
 /**
@@ -68,6 +69,7 @@ constructor(
     dismissibilityCoordinator: DismissibilityCoordinator,
     statsLoggerCoordinator: NotificationStatsLoggerCoordinator,
     bundleCoordinator: BundleCoordinator,
+    axEssentialCoordinator: AxEssentialCoordinator,
     summarizationCoordinator: SummarizationCoordinator,
     highlightsCoordinator: HighlightsCoordinator,
     hsuCoordinator: HsuCoordinator,
@@ -109,6 +111,7 @@ constructor(
         mCoordinators.add(preparationCoordinator)
         mCoordinators.add(remoteInputCoordinator)
         mCoordinators.add(dismissibilityCoordinator)
+        mCoordinators.add(axEssentialCoordinator)
         mCoordinators.add(bundleCoordinator)
         mCoordinators.add(summarizationCoordinator)
         mCoordinators.add(statsLoggerCoordinator)
@@ -124,7 +127,7 @@ constructor(
 
         // Manually add Ordered Sections
         if (NotificationBundleUi.isEnabled) {
-            mOrderedSections.add(bundleCoordinator.essentialSectioner) // Essential
+            mOrderedSections.add(axEssentialCoordinator.sectioner)
         }
         if (NotificationMinimalism.isEnabled) {
             mOrderedSections.add(lockScreenMinimalismCoordinator.topOngoingSectioner) // Top Ongoing
