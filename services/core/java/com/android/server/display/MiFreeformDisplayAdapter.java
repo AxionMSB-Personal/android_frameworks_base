@@ -30,6 +30,7 @@ import android.view.Surface;
 import android.view.SurfaceControl;
 
 import com.android.server.display.feature.DisplayManagerFlags;
+import com.android.server.display.utils.DebugTransactionDetails;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -257,9 +258,10 @@ public class MiFreeformDisplayAdapter extends DisplayAdapter {
         }
 
         @Override
-        public void configureDisplaySizeLocked(SurfaceControl.Transaction t) {
+        public void configureDisplaySizeLocked(SurfaceControl.Transaction t,
+                DebugTransactionDetails debugTransactionDetails) {
             if ((mPendingChanges & PENDING_RESIZE) != 0) {
-                setDisplaySizeLocked(t, mWidth, mHeight);
+                setDisplaySizeLocked(t, mWidth, mHeight, debugTransactionDetails);
                 mPendingChanges &= ~PENDING_RESIZE;
             }
         }

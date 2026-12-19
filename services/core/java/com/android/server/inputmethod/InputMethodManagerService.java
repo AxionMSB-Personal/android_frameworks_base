@@ -1835,6 +1835,7 @@ public final class InputMethodManagerService implements IInputMethodManagerImpl.
                     Manifest.permission.INTERACT_ACROSS_USERS_FULL, null);
         }
         final var bindingController = getInputMethodBindingController(userId);
+        final InputMethodSettings settings = InputMethodSettingsRepository.get(userId);
         final String selectedImeId;
         synchronized (ImfLock.class) {
             selectedImeId = bindingController.getSelectedImeId();

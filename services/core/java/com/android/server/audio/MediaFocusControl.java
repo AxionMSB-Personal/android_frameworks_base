@@ -107,8 +107,6 @@ public class MediaFocusControl implements PlayerFocusEnforcer {
         return mMultiAudioFocusEnabled;
     }
 
-    private boolean mRingOrCallActive = false;
-
     private final Object mExtFocusChangeLock = new Object();
     @GuardedBy("mExtFocusChangeLock")
     private long mExtFocusChangeCounter;
@@ -1611,17 +1609,13 @@ public class MediaFocusControl implements PlayerFocusEnforcer {
                             }
                         }
                     }
-                }
-                mMultiAudioFocusList.add(nfr);
-                nfr.handleFocusGainFromRequest(AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
-                notifyExtPolicyFocusGrant_syncAf(nfr.toAudioFocusInfo(),
-                        AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
-                return AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-            } else if (mMultiAudioFocusEnabled && enteringRingOrCall) {
-                if (!mMultiAudioFocusList.isEmpty()) {
-                    for (FocusRequester multifr : mMultiAudioFocusList) {
-                        multifr.handleFocusLossFromGain(focusChangeHint, nfr, forceDuck);
+                    if (needAdd) {
+                        mMultiAudioFocusList.add(nfr);
                     }
+                    nfr.handleFocusGainFromRequest(AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+                    notifyExtPolicyFocusGrant_syncAf(nfr.toAudioFocusInfo(),
+                            AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+                    return AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
                 }
             }
 

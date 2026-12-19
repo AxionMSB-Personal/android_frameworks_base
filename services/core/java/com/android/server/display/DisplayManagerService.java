@@ -2876,7 +2876,7 @@ public final class DisplayManagerService extends SystemService {
         return false;
     }
 
-    private void releaseDisplayAndEmitEvent(LogicalDisplay display, int event) {
+    private void releaseDisplay(LogicalDisplay display) {
         final int displayId = display.getDisplayIdLocked();
 
         final DisplayPowerController dpc =
