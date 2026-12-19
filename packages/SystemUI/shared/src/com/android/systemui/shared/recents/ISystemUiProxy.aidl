@@ -39,8 +39,10 @@ interface ISystemUiProxy {
 
     /**
      * Notifies SystemUI that Overview is shown.
+     *
+     * @deprecated use {@link #onOverviewShown(int displayId) instead.
      */
-    oneway void onOverviewShown(boolean fromHome) = 6;
+    oneway void onOverviewShownDeprecated(boolean fromHome) = 6;
 
     /**
      * Proxies motion events from the homescreen UI to the status bar. Only called when
@@ -196,17 +198,19 @@ interface ISystemUiProxy {
     oneway void onKeyEvent(int keycode, int displayId) = 60;
 
     /**
-     * Notifies SystemUI of a double tap to sleep event.
+     * Notifies SystemUI that Overview is shown in the given display.
      */
-    oneway void onSleepEvent(in MotionEvent event) = 61;
+    oneway void onOverviewShown(int displayId) = 61;
 
     /**
-     * Force stops the given package for the given user.
+     * Notifies SystemUI that Overview is shown in the given display.
      */
-    oneway void forceStopPackage(String packageName, int userId) = 62;
+    oneway void onOverviewHidden(int displayId) = 62;
 
-    const int WP_ZOOM_APP_ZOOM = 4;
-    const int WP_ZOOM_BASE_DEPTH = 5;
+    /**
+     * Notifies SystemUI of a double tap to sleep event.
+     */
+    oneway void onSleepEvent(in MotionEvent event) = 63;
 
-    oneway void setLauncherWallpaperZoom(int owner, float zoomOut) = 63;
+    // Next id = 64
 }

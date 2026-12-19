@@ -115,7 +115,7 @@ constructor(
             }
 
             override fun onDreamingStateChanged(dreaming: Boolean) {
-                if (OngoingActivityChipsOnDream.isEnabled && NotificationBundleUi.isEnabled) {
+                if (OngoingActivityChipsOnDream.isEnabled) {
                     // Only notify if we're no longer dreaming, otherwise this will cause a
                     // flicker as the device transitions to dreaming
                     if (!dreaming) {

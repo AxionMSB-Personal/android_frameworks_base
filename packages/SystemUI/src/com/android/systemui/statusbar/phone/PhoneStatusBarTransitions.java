@@ -34,8 +34,8 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
 
     private boolean mIsHeadsUp;
 
-    private View mStartSide, mStatusIcons, mBattery;
-    //private NetworkTraffic mNetworkTrafficStart, mNetworkTrafficCenter, mNetworkTrafficEnd;
+    private View mStartSide, mStatusIcons;
+    private NetworkTraffic mNetworkTrafficStart, mNetworkTrafficCenter, mNetworkTrafficEnd;
     private Animator mCurrentAnimation;
 
     /**
@@ -49,11 +49,10 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
         mStatusIcons = statusBarView.findViewById(R.id.statusIcons);
         /*mNetworkTrafficStart = statusBarView.findViewById(R.id.network_traffic_start);
         mNetworkTrafficCenter = statusBarView.findViewById(R.id.network_traffic_center);
-        mNetworkTrafficEnd = statusBarView.findViewById(R.id.network_traffic_end);*/
-        mBattery = statusBarView.findViewById(R.id.battery);
-        //mNetworkTrafficStart.setViewPosition(0);        /* start side display */
-        //mNetworkTrafficCenter.setViewPosition(1);       /* center display */
-        //mNetworkTrafficEnd.setViewPosition(2);          /* end side display */
+        mNetworkTrafficEnd = statusBarView.findViewById(R.id.network_traffic_end);
+        mNetworkTrafficStart.setViewPosition(0);        /* start side display */
+        mNetworkTrafficCenter.setViewPosition(1);       /* center display */
+        mNetworkTrafficEnd.setViewPosition(2);          /* end side display */
         applyModeBackground(-1, getMode(), false /*animate*/);
         applyMode(getMode(), false /*animate*/);
     }
@@ -113,7 +112,6 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
         if (mStartSide == null) return; // pre-init
         float newStartSideAlpha = getStartSideAlphaFor(mode);
         float newStatusIconsAlpha = getStatusIconsAlphaFor(mode);
-        float newBatteryAlpha = getBatteryClockAlpha(mode);
         if (mCurrentAnimation != null) {
             mCurrentAnimation.cancel();
         }
@@ -124,8 +122,7 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
                     animateTransitionTo(mStatusIcons, newStatusIconsAlpha),
                     /*animateTransitionTo(mNetworkTrafficStart, newStatusIconsAlpha),
                     animateTransitionTo(mNetworkTrafficCenter, newStatusIconsAlpha),
-                    animateTransitionTo(mNetworkTrafficEnd, newStatusIconsAlpha),*/
-                    animateTransitionTo(mBattery, newBatteryAlpha)
+                    animateTransitionTo(mNetworkTrafficEnd, newStatusIconsAlpha)
                     );
             if (isLightsOut(mode)) {
                 anims.setDuration(LIGHTS_OUT_DURATION);
@@ -137,8 +134,7 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
             mStatusIcons.setAlpha(newStatusIconsAlpha);
             /*mNetworkTrafficStart.setAlpha(newStatusIconsAlpha);
             mNetworkTrafficCenter.setAlpha(newStatusIconsAlpha);
-            mNetworkTrafficEnd.setAlpha(newStatusIconsAlpha);*/
-            mBattery.setAlpha(newBatteryAlpha);
+            mNetworkTrafficEnd.setAlpha(newStatusIconsAlpha);
         }
     }
 }

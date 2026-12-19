@@ -18,73 +18,49 @@ package com.android.systemui.volume.panel.component.volume.ui.composable
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.android.compose.PlatformSlider
 import com.android.compose.PlatformSliderColors
-import com.android.systemui.Flags
-import com.android.systemui.common.shared.model.Icon as IconModel
+import com.android.systemui.common.shared.colors.SystemUISliderColors
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.compose.modifiers.sysuiResTag
-import com.android.systemui.haptics.slider.SliderHapticFeedbackFilter
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
-import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.qs.ui.compose.borderOnFocus
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
 import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigsProvider
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.SliderState
+import com.android.systemui.volume.panel.component.volume.ui.composable.InternalDimensions.SliderTrackRoundedCorner
 import com.android.axion.blur.AxBlurSurface
 import com.android.axion.blur.AxBlurSurfaceDefaults
 import com.android.systemui.volume.ui.compose.slider.AccessibilityParams
@@ -92,10 +68,6 @@ import com.android.systemui.volume.ui.compose.slider.Haptics
 import com.android.systemui.volume.ui.compose.slider.Slider
 import com.android.systemui.volume.ui.compose.slider.SliderIcon
 import com.google.common.annotations.VisibleForTesting
-import kotlin.math.round
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -109,22 +81,18 @@ fun VolumeSlider(
     onValueChangeFinished: (() -> Unit)? = null,
     button: (@Composable RowScope.() -> Unit)? = null,
     showLabel: Boolean = true,
-    dimensions: VolumeSliderDimensions = VolumeSliderDimensions.Defaults
+    dimensions: VolumeSliderDimensions = VolumeSliderDimensions.Defaults,
+    materialSliderColors: SliderColors = SystemUISliderColors.Defaults,
 ) {
-    if (!Flags.volumeRedesign()) {
-        LegacyVolumeSlider(
-            state = state,
-            onValueChange = onValueChange,
-            onIconTapped = onIconTapped,
-            sliderColors = sliderColors,
-            onValueChangeFinished = onValueChangeFinished,
-            modifier = modifier,
-            hapticsViewModelFactory = hapticsViewModelFactory,
-        )
-        return
-    }
-
-    Column(modifier = modifier.animateContentSize()) {
+    Column(
+        modifier =
+            modifier
+                .borderOnFocus(
+                    color = MaterialTheme.colorScheme.secondary,
+                    cornerSize = CornerSize(SliderTrackRoundedCorner),
+                )
+                .animateContentSize()
+    ) {
         if (showLabel) {
             Text(
                 text = state.label,
@@ -135,9 +103,7 @@ fun VolumeSlider(
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = dimensions.verticalPadding),
+            modifier = Modifier.fillMaxWidth().padding(vertical = dimensions.verticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val surfaceColor = AxBlurSurfaceDefaults.surfaceColor()
@@ -154,9 +120,7 @@ fun VolumeSlider(
                 )
             if (state is SliderState.Empty) {
                 // reserve the space for the slider to avoid excess resizing
-                Spacer(modifier = Modifier
-                    .weight(1f)
-                    .height(dimensions.thumbHeight))
+                Spacer(modifier = Modifier.weight(1f).height(dimensions.thumbHeight))
             } else {
                 Slider(
                     value = state.value,
@@ -247,10 +211,8 @@ fun VolumeSlider(
                                 orientation = Orientation.Horizontal,
                             )
                         } ?: Haptics.Disabled,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(dimensions.thumbHeight)
-                        .sysuiResTag(state.label),
+                    modifier =
+                        Modifier.weight(1f).height(dimensions.thumbHeight).sysuiResTag(state.label),
                 )
             }
             button?.invoke(this)
@@ -524,18 +486,38 @@ object VolumeSlidersMotionTestKeys {
     const val DISABLED_MESSAGE_TAG = "disabledMessage"
 }
 
+private object InternalDimensions {
+    val SliderTrackRoundedCorner = 12.dp
+}
+
 data class VolumeSliderDimensions(
+    val iconSize: Dp,
     val thumbHeight: Dp,
     val thumbWidth: Dp,
     val trackHeight: Dp,
-    val verticalPadding: Dp
+    val verticalPadding: Dp,
 ) {
     companion object {
-        val Defaults = VolumeSliderDimensions(
-            thumbHeight = 52.dp,
-            thumbWidth = 4.dp,
-            trackHeight = 40.dp,
-            verticalPadding = 4.dp
-        )
+        val Defaults =
+            VolumeSliderDimensions(
+                iconSize = 24.dp,
+                thumbHeight = 52.dp,
+                thumbWidth = 4.dp,
+                trackHeight = 40.dp,
+                verticalPadding = 4.dp,
+            )
     }
+}
+
+object VolumeSliderColors {
+    val Defaults: SliderColors
+        @Composable
+        get() =
+            SliderDefaults.colors()
+                .copy(
+                    activeTickColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                )
 }

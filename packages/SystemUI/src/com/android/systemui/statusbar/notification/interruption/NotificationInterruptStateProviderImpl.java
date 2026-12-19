@@ -16,79 +16,13 @@
 
 package com.android.systemui.statusbar.notification.interruption;
 
-import static android.provider.Settings.Global.HEADS_UP_NOTIFICATIONS_ENABLED;
-import static android.provider.Settings.Global.HEADS_UP_OFF;
-
-import static com.android.systemui.statusbar.StatusBarState.SHADE;
-import static com.android.systemui.statusbar.notification.interruption.NotificationInterruptStateProviderImpl.NotificationInterruptEvent.FSI_SUPPRESSED_NO_HUN_OR_KEYGUARD;
-import static com.android.systemui.statusbar.notification.interruption.NotificationInterruptStateProviderImpl.NotificationInterruptEvent.FSI_SUPPRESSED_SUPPRESSIVE_BUBBLE_METADATA;
-import static com.android.systemui.statusbar.notification.interruption.NotificationInterruptStateProviderImpl.NotificationInterruptEvent.FSI_SUPPRESSED_SUPPRESSIVE_GROUP_ALERT_BEHAVIOR;
-import static com.android.systemui.statusbar.notification.interruption.NotificationInterruptStateProviderImpl.NotificationInterruptEvent.HUN_SNOOZE_BYPASSED_POTENTIALLY_SUPPRESSED_FSI;
-
-import android.app.Notification;
-import android.app.NotificationManager;
-import android.database.ContentObserver;
-import android.hardware.display.AmbientDisplayConfiguration;
-import android.os.Handler;
-import android.os.PowerManager;
-import android.service.notification.StatusBarNotification;
-
-import androidx.annotation.NonNull;
-
-import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.logging.UiEvent;
 import com.android.internal.logging.UiEventLogger;
-import com.android.systemui.dagger.SysUISingleton;
-import com.android.systemui.dagger.qualifiers.Main;
-import com.android.systemui.plugins.statusbar.StatusBarStateController;
-import com.android.systemui.settings.UserTracker;
-import com.android.systemui.statusbar.StatusBarState;
-import com.android.systemui.statusbar.notification.NotifPipelineFlags;
-import com.android.systemui.statusbar.notification.collection.NotificationEntry;
-import com.android.systemui.statusbar.policy.BatteryController;
-import com.android.systemui.statusbar.policy.DeviceProvisionedController;
-import com.android.systemui.statusbar.notification.headsup.HeadsUpManager;
-import com.android.systemui.statusbar.policy.KeyguardStateController;
-import com.android.systemui.util.EventLog;
-import com.android.systemui.util.settings.GlobalSettings;
-import com.android.systemui.util.time.SystemClock;
-import com.android.wm.shell.bubbles.Bubbles;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
-import javax.inject.Inject;
 
 /**
  * Provides heads-up and pulsing state for notification entries.
  */
-@SysUISingleton
-public class NotificationInterruptStateProviderImpl implements NotificationInterruptStateProvider {
-    private static final String TAG = "InterruptionStateProvider";
-    private static final boolean ENABLE_HEADS_UP = true;
-    private static final String SETTING_HEADS_UP_TICKER = "ticker_gets_heads_up";
-
-    private final List<NotificationInterruptSuppressor> mSuppressors = new ArrayList<>();
-    private final StatusBarStateController mStatusBarStateController;
-    private final KeyguardStateController mKeyguardStateController;
-    private final PowerManager mPowerManager;
-    private final AmbientDisplayConfiguration mAmbientDisplayConfiguration;
-    private final BatteryController mBatteryController;
-    private final HeadsUpManager mHeadsUpManager;
-    private final NotificationInterruptLogger mLogger;
-    private final NotifPipelineFlags mFlags;
-    private final KeyguardNotificationVisibilityProvider mKeyguardNotificationVisibilityProvider;
-    private final UiEventLogger mUiEventLogger;
-    private final UserTracker mUserTracker;
-    private final DeviceProvisionedController mDeviceProvisionedController;
-    private final SystemClock mSystemClock;
-    private final GlobalSettings mGlobalSettings;
-    private final EventLog mEventLog;
-    private final Optional<Bubbles> mBubbles;
-
-    @VisibleForTesting
-    protected boolean mUseHeadsUp = false;
+public abstract class NotificationInterruptStateProviderImpl {
 
     public enum NotificationInterruptEvent implements UiEventLogger.UiEventEnum {
         @UiEvent(doc = "FSI suppressed for suppressive GroupAlertBehavior")

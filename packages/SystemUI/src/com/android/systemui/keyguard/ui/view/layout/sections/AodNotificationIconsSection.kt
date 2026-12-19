@@ -42,7 +42,6 @@ import com.android.systemui.statusbar.notification.icon.ui.viewbinder.AlwaysOnDi
 import com.android.systemui.statusbar.notification.icon.ui.viewbinder.NotificationIconContainerViewBinder
 import com.android.systemui.statusbar.notification.icon.ui.viewbinder.StatusBarIconViewBindingFailureTracker
 import com.android.systemui.statusbar.notification.icon.ui.viewmodel.NotificationIconContainerAlwaysOnDisplayViewModel
-import com.android.systemui.statusbar.notification.promoted.PromotedNotificationUi
 import com.android.systemui.statusbar.phone.NotificationIconContainer
 import com.android.systemui.statusbar.ui.SystemBarUtilsState
 import com.android.systemui.util.ui.value
@@ -142,20 +141,13 @@ constructor(
                 clockAlignment != ClockSettingsRepository.ALIGNMENT_RIGHT
 
         constraintSet.apply {
-            if (PromotedNotificationUi.isEnabled) {
-                connect(nicId, TOP, AodPromotedNotificationSection.viewId, BOTTOM, bottomMargin)
-            } else {
-                connect(nicId, TOP, R.id.smart_space_barrier_bottom, BOTTOM, bottomMargin)
-            }
+            connect(nicId, TOP, AodPromotedNotificationSection.viewId, BOTTOM, bottomMargin)
 
             setGoneMargin(nicId, BOTTOM, bottomMargin)
             setVisibility(nicId, if (isVisible.value) VISIBLE else GONE)
 
-            clear(nicId, START)
-            clear(nicId, END)
-            if (keepPromotedViewEndAligned) {
-                constrainWidth(nicId, WRAP_CONTENT)
-                connect(nicId, END, PARENT_ID, END, horizontalMargin)
+            if (!isFullWidthShade) {
+                // Don't create a start constraint, so the icons can hopefully right-align.
             } else {
                 val startMargin =
                     if (clockAlignment == ClockSettingsRepository.ALIGNMENT_LEFT) {

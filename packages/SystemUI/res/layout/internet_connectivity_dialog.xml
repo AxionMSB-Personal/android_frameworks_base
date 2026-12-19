@@ -65,7 +65,7 @@
             android:layout_width="match_parent"
             android:layout_height="4dp"
             android:layout_gravity="center_vertical|center_horizontal"
-            android:background="?androidprv:attr/colorSurfaceVariant"/>
+            android:background="@color/materialColorSurfaceContainerHigh"/>
 
         <ProgressBar
             android:id="@+id/wifi_searching_progress"
@@ -187,10 +187,7 @@
                             android:contentDescription="@string/mobile_data_settings_title"
                             android:layout_gravity="center"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            style="@style/SettingslibSwitchStyle.Expressive"
+                            android:layout_height="match_parent"
                             android:theme="@style/Theme.Material3.DynamicColors.DayNight"/>
                     </FrameLayout>
 
@@ -243,10 +240,7 @@
                             android:contentDescription="@string/turn_on_wifi"
                             android:layout_gravity="center"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            style="@style/SettingslibSwitchStyle.Expressive"
+                            android:layout_height="match_parent"
                             android:theme="@style/Theme.Material3.DynamicColors.DayNight"/>
                     </FrameLayout>
 
@@ -375,7 +369,7 @@
                         android:src="@drawable/ic_info_outline"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:tint="?android:attr/textColorTertiary"/>
+                        android:tint="@color/materialColorOutline"/>
                 </LinearLayout>
 
                 <LinearLayout
@@ -388,7 +382,8 @@
                         android:layout_height="wrap_content"
                         android:paddingTop="16dp"
                         android:paddingBottom="8dp"
-                        android:textColor="?android:attr/textColorSecondary"
+                        android:fontFamily="@*android:string/config_bodyFontFamily"
+                        android:textColor="@color/materialColorOnSurfaceVariant"
                         android:clickable="true"/>
                 </LinearLayout>
             </LinearLayout>

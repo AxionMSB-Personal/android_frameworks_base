@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.notification.row;
 
+import static com.android.systemui.Flags.lockscreenBlurForNotifications;
 import static com.android.systemui.Flags.notificationAppearNonlinear;
 import static com.android.systemui.Flags.notificationBackgroundTintOptimization;
 import static com.android.systemui.Flags.notificationRowTransparency;
@@ -39,6 +40,7 @@ import android.view.View;
 import android.view.animation.Interpolator;
 
 import androidx.annotation.VisibleForTesting;
+
 import com.android.app.animation.Interpolators;
 import com.android.internal.jank.InteractionJankMonitor;
 import com.android.internal.jank.InteractionJankMonitor.Configuration;
@@ -217,6 +219,7 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
      */
     protected void initBackground() {
         mBackgroundNormal.setCustomBackground(R.drawable.notification_material_bg);
+        mBackgroundNormal.setBlurBackgroundEnabled(usesBlurredBackground());
     }
 
     protected boolean hideBackground() {
@@ -426,11 +429,17 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
         mIsBlurSupported = isBlurSupported;
         if (usedTransparentBackground != usesTransparentBackground()) {
             updateBackgroundTint();
+            mBackgroundNormal.setBlurBackgroundEnabled(usesBlurredBackground());
         }
     }
 
+    protected boolean usesBlurredBackground() {
+        return usesTransparentBackground() && lockscreenBlurForNotifications();
+    }
+
     protected boolean usesTransparentBackground() {
-        return mIsBlurSupported && notificationRowTransparency() && !mOnKeyguard;
+        return mIsBlurSupported && notificationRowTransparency()
+                && (!mOnKeyguard || lockscreenBlurForNotifications());
     }
 
     @Override
@@ -934,7 +943,6 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
         if (mOnKeyguard == onKeyguard) {
             return;
         }
-
         mOnKeyguard = onKeyguard;
         if (!onKeyguard) {
             mAxBlurTransitionVisible = false;

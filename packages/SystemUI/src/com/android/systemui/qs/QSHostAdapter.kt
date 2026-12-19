@@ -128,6 +128,10 @@ constructor(
         return interactor.userId.value
     }
 
+    override fun isCurrentUserHeadlessSystemUser(): Boolean {
+        return interactor.isCurrentUserHeadlessSystemUser.value
+    }
+
     override fun createTile(tileSpec: String): QSTile? {
         return interactor.createTileSync(TileSpec.create(tileSpec))
     }
@@ -145,9 +149,6 @@ constructor(
     }
 
     override fun clickTile(tile: ComponentName) {
-        if (QsInCompose.isUnexpectedlyInLegacyMode()) {
-            return
-        }
         val spec = TileSpec.create(tile)
         interactor.currentTiles.value.firstOrNull { it.spec == spec }?.tile?.click(null)
     }

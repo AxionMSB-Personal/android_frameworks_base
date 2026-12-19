@@ -21,17 +21,15 @@ import com.android.settingslib.SignalIcon.MobileIconGroup
 import com.android.settingslib.graph.SignalDrawable
 import com.android.settingslib.mobile.MobileIconCarrierIdOverrides
 import com.android.settingslib.mobile.MobileIconCarrierIdOverridesImpl
-import com.android.systemui.KairosBuilder
-import com.android.systemui.kairos.ExperimentalKairosApi
 import com.android.systemui.kairos.State
 import com.android.systemui.kairos.combine
 import com.android.systemui.kairos.flatMap
 import com.android.systemui.kairos.map
 import com.android.systemui.kairos.stateOf
 import com.android.systemui.kairos.util.nameTag
-import com.android.systemui.kairosBuilder
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
+import com.android.systemui.statusbar.pipeline.mobile.NewSatelliteIcon
 import com.android.systemui.statusbar.pipeline.mobile.data.model.DataConnectionState.Connected
 import com.android.systemui.statusbar.pipeline.mobile.data.model.NetworkNameModel
 import com.android.systemui.statusbar.pipeline.mobile.data.model.ResolvedNetworkType
@@ -43,8 +41,9 @@ import com.android.systemui.statusbar.pipeline.mobile.domain.model.NetworkTypeIc
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
 import com.android.systemui.statusbar.pipeline.satellite.ui.model.SatelliteIconModel
 import com.android.systemui.statusbar.pipeline.shared.data.model.DataActivityModel
+import com.android.systemui.util.lifecycle.kairos.KairosBuilder
+import com.android.systemui.util.lifecycle.kairos.kairosBuilder
 
-@ExperimentalKairosApi
 interface MobileIconInteractorKairos {
     /** The table log created for this connection */
     val tableLogBuffer: TableLogBuffer
@@ -136,7 +135,6 @@ interface MobileIconInteractorKairos {
 }
 
 /** Interactor for a single mobile connection. This connection _should_ have one subscription ID */
-@ExperimentalKairosApi
 class MobileIconInteractorKairosImpl(
     defaultSubscriptionHasDataEnabled: State<Boolean>,
     override val alwaysShowDataRatIcon: State<Boolean>,
@@ -306,10 +304,10 @@ class MobileIconInteractorKairosImpl(
     override val isAllowedDuringAirplaneMode: State<Boolean>
         get() = connectionRepository.isAllowedDuringAirplaneMode
 
-    /** Whether or not to show the error state of [SignalDrawable] */
-    private val showExclamationMark: State<Boolean> =
-        combine(
-            defaultSubscriptionHasDataEnabled,
+    /** Whether or not to show the error state of [SignalDrawable] for cellular connections */
+    private val showExclamationMarkForCellular: State<Boolean> =
+        combine(defaultSubscriptionHasDataEnabled, isDefaultConnectionFailed, isInService) {
+            isDefaultDataEnabled,
             isDefaultConnectionFailed,
             isInService,
             dataDisabledIndicatorEnabled,
@@ -321,6 +319,9 @@ class MobileIconInteractorKairosImpl(
                 dataDisabled || isDefaultConnectionFailed || !isInService
             }
         }
+
+    /** Whether or not to show the error state of [SignalDrawable] for satellite connections */
+    private val showExclamationMarkForSatellite: State<Boolean> = isInService.map { !it }
 
     private val cellularShownLevel: State<Int> =
         combine(level, isInService, connectionRepository.inflateSignalStrength) {
@@ -334,18 +335,31 @@ class MobileIconInteractorKairosImpl(
             }
         }
 
+    private val satelliteShownLevelV2: State<Int> =
+        combine(
+            connectionRepository.satelliteLevel,
+            isInService,
+            connectionRepository.inflateSignalStrength,
+        ) { level, inService, inflate ->
+            if (inService) {
+                if (inflate) level + 1 else level
+            } else {
+                0
+            }
+        }
+
     // Satellite level is unaffected by the inflateSignalStrength property
     // See b/346904529 for details
     private val satelliteShownLevel: State<Int> = connectionRepository.satelliteLevel
 
-    private val cellularIcon: State<SignalIconModel.Cellular> =
+    private val cellularIcon: State<SignalIconModel.CellularTypeIconModel.Cellular> =
         combine(
             cellularShownLevel,
             numberOfLevels,
-            showExclamationMark,
+            showExclamationMarkForCellular,
             carrierNetworkChangeActive,
         ) { cellularShownLevel, numberOfLevels, showExclamationMark, carrierNetworkChange ->
-            SignalIconModel.Cellular(
+            SignalIconModel.CellularTypeIconModel.Cellular(
                 cellularShownLevel,
                 numberOfLevels,
                 showExclamationMark,
@@ -363,11 +377,27 @@ class MobileIconInteractorKairosImpl(
             )
         }
 
+    private val satelliteIconV2: State<SignalIconModel.CellularTypeIconModel.SatelliteV2> =
+        combine(satelliteShownLevelV2, numberOfLevels, showExclamationMarkForSatellite) {
+            shownLevel,
+            numberOfLevels,
+            showExclamationMark ->
+            SignalIconModel.CellularTypeIconModel.SatelliteV2(
+                shownLevel,
+                numberOfLevels,
+                showExclamationMark,
+            )
+        }
+
     override val signalLevelIcon: State<SignalIconModel> =
         isNonTerrestrial
             .flatMap { ntn ->
                 if (ntn) {
-                    satelliteIcon
+                    if (NewSatelliteIcon.isEnabled) {
+                        satelliteIconV2
+                    } else {
+                        satelliteIcon
+                    }
                 } else {
                     cellularIcon
                 }

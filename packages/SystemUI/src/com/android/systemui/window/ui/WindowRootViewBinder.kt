@@ -17,16 +17,14 @@
 package com.android.systemui.window.ui
 
 import android.util.Log
-import android.view.Choreographer
-import android.view.Choreographer.FrameCallback
-import com.android.app.tracing.coroutines.TrackTracer
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.systemui.Flags
 import com.android.systemui.lifecycle.WindowLifecycleState
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.lifecycle.viewModel
+import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.ui.view.WindowRootView
-import com.android.systemui.statusbar.BlurUtils
+import com.android.systemui.window.shared.model.BlurEffect
 import com.android.systemui.window.ui.viewmodel.WindowRootViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -43,12 +41,11 @@ object WindowRootViewBinder {
     fun bind(
         view: WindowRootView,
         viewModelFactory: WindowRootViewModel.Factory,
-        blurUtils: BlurUtils?,
-        choreographer: Choreographer?,
+        blurChoreographer: BlurChoreographer,
         mainDispatcher: CoroutineDispatcher,
     ) {
         if (!Flags.bouncerUiRevamp() && !Flags.glanceableHubBlurredBackground()) return
-        if (blurUtils == null || choreographer == null) return
+        if (SceneContainerFlag.isEnabled) return
 
         view.repeatWhenAttached(mainDispatcher) {
             Log.d(TAG, "Binding root view")
@@ -57,51 +54,20 @@ object WindowRootViewBinder {
                 factory = { viewModelFactory.create() },
                 traceName = "WindowRootViewBinder#bind",
             ) { viewModel ->
+                val onBlurApplied = { blurEffect: BlurEffect ->
+                    viewModel.onBlurApplied(blurEffect.radius.toInt(), false)
+                }
+                blurChoreographer.registerOnBlurAppliedListener(onBlurApplied)
                 try {
                     Log.d(TAG, "Launching coroutines that update window root view state")
                     launchTraced("early-wakeup") {
                         viewModel.isPersistentEarlyWakeupRequired.collect { wakeupRequired ->
-                            blurUtils.setPersistentEarlyWakeup(
-                                wakeupRequired,
-                                view.rootView?.viewRootImpl,
-                            )
+                            blurChoreographer.setPersistentEarlyWakeup(wakeupRequired)
                         }
                     }
 
                     launchTraced("WindowBlur") {
-                        var wasUpdateScheduledForThisFrame = false
-                        var lastScheduledBlurRadius = 0
-                        var lastScheduledBlurScale = 1.0f
-                        var lastScheduleSurfaceOpaqueness = false
-
-                        // Creating the callback once and not for every coroutine invocation
-                        val newFrameCallback = FrameCallback {
-                            wasUpdateScheduledForThisFrame = false
-                            val blurRadiusToApply = lastScheduledBlurRadius
-                            val blurScaleToApply = lastScheduledBlurScale
-                            blurUtils.applyBlur(
-                                view.rootView?.viewRootImpl,
-                                blurRadiusToApply,
-                                lastScheduleSurfaceOpaqueness,
-                                blurScaleToApply,
-                            )
-                            TrackTracer.instantForGroup(
-                                "windowBlur",
-                                "appliedBlurRadius",
-                                blurRadiusToApply,
-                            )
-                            viewModel.onBlurApplied(
-                                blurRadiusToApply,
-                                lastScheduleSurfaceOpaqueness,
-                            )
-                        }
-
-                        combine(
-                                viewModel.blurRadius,
-                                viewModel.blurScale,
-                                viewModel.isSurfaceOpaque,
-                                ::Triple,
-                            )
+                        combine(viewModel.blurRadius, viewModel.blurScale, ::Pair)
                             .filter { it.first >= 0 }
                             .collect { (blurRadius, blurScale, isOpaque) ->
                                 val newBlurRadius = blurRadius.toInt()
@@ -136,6 +102,7 @@ object WindowRootViewBinder {
                     }
                     awaitCancellation()
                 } finally {
+                    blurChoreographer.clearOnBlurAppliedListener()
                     Log.d(TAG, "Wrapped up coroutines that update window root view state")
                 }
             }

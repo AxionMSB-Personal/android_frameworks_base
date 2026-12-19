@@ -21,6 +21,8 @@ import android.content.Context
 import android.graphics.Point
 import android.graphics.Rect
 import android.util.DisplayMetrics
+import android.util.RotationUtils
+import android.view.Surface
 import android.view.WindowManager
 import androidx.annotation.VisibleForTesting
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -47,6 +49,7 @@ import com.android.systemui.res.R
 import com.android.systemui.shade.NotificationPanelView
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.statusbar.VibratorHelper
+import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.google.android.msdl.domain.MSDLPlayer
 import dagger.Lazy
@@ -63,6 +66,7 @@ constructor(
     @Main private val mainDispatcher: CoroutineDispatcher,
     private val authController: AuthController,
     private val windowManager: WindowManager,
+    private val windowRootViewBlurInteractor: WindowRootViewBlurInteractor,
     @ShadeDisplayAware private val context: Context,
     private val notificationPanelView: NotificationPanelView,
     private val featureFlags: FeatureFlags,
@@ -99,6 +103,7 @@ constructor(
                 DeviceEntryIconViewBinder.bind(
                     applicationScope,
                     mainDispatcher,
+                    windowRootViewBlurInteractor,
                     it,
                     deviceEntryIconViewModel.get(),
                     deviceEntryForegroundViewModel.get(),
@@ -141,11 +146,18 @@ constructor(
                     str2 = "(${udfpsLocation.centerX}, ${udfpsLocation.centerY})"
                     str3 = "${authController.udfpsLocation}"
                 }
-                centerIcon(
-                    Point(udfpsLocation.centerX.toInt(), udfpsLocation.centerY.toInt()),
-                    udfpsLocation.radius,
-                    constraintSet,
-                )
+                val rotation = context.display.rotation
+                val isLandscape =
+                    rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270
+
+                // Window bounds already reflect rotation; recover the natural dimensions.
+                val naturalWidth = if (isLandscape) bounds.height() else bounds.width()
+                val naturalHeight = if (isLandscape) bounds.width() else bounds.height()
+                val center =
+                    Point(udfpsLocation.centerX.toInt(), udfpsLocation.centerY.toInt())
+                RotationUtils.rotatePoint(center, rotation, naturalWidth, naturalHeight)
+
+                centerIcon(center, udfpsLocation.radius, constraintSet)
             }
         } else {
             centerIcon(

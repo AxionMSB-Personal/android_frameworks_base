@@ -39,68 +39,89 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.viewinterop.AndroidView
-import com.android.compose.theme.PlatformTheme
-import com.android.systemui.compose.ComposeInitializer
-import com.android.settingslib.R as SettingsLibR
+import com.android.compose.modifiers.skipToLookaheadSize
 import com.android.systemui.res.R
 
-fun setupExtrasComposeView(
-    rootView: View,
-    composeView: ComposeView,
-    viewModel: InternetTileExtrasViewModel,
-    canConfigMobileData: Boolean,
-    canConfigWifi: Boolean,
-) {
-    ComposeInitializer.onAttachedToWindow(rootView)
-    composeView.setContent {
-        PlatformTheme {
-            InternetDialogExtras(viewModel, canConfigMobileData, canConfigWifi)
-        }
-    }
-}
-
+/**
+ * Displays the content for the Internet details dialog.
+ *
+ * @param viewModel The ViewModel managing the state and view binding for this content.
+ * @param onContentReady Callback invoked when the content is initially updated and ready to be
+ *   displayed.
+ */
 @Composable
-fun InternetDialogExtras(
-    viewModel: InternetTileExtrasViewModel,
-    canConfigMobileData: Boolean,
-    canConfigWifi: Boolean,
-) {
-    DisposableEffect(viewModel) {
-        viewModel.start()
-        onDispose { viewModel.stop() }
-    }
-    InternetTileExtras(viewModel, canConfigMobileData, canConfigWifi)
-}
-
-@Composable
-fun InternetDetailsContent(viewModel: InternetDetailsViewModel) {
+fun InternetDetailsContent(viewModel: InternetDetailsViewModel, onContentReady: () -> Unit) {
     val coroutineScope = rememberCoroutineScope()
-    val extrasVm = viewModel.extrasViewModel
+    val onContentReadyCallback by rememberUpdatedState(onContentReady)
 
-    DisposableEffect(extrasVm) {
-        extrasVm.start()
-        onDispose { extrasVm.stop() }
+    var isContentReady by remember { mutableStateOf(false) }
+
+    // Tracks the AndroidView's height to invalidate the Compose lookahead pass.
+    // Updating this state forces Compose to remeasure when the view resizes.
+    val lookaheadInvalidator = remember { mutableStateOf(0) }
+
+    val layoutListener = remember {
+        View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            lookaheadInvalidator.value = view.height
+        }
     }
 
     AndroidView(
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier.fillMaxWidth()
+                .then(
+                    if (isContentReady) {
+                        Modifier.skipToLookaheadSize().layout { measurable, constraints ->
+                            if (isLookingAhead) {
+                                // Read `lookaheadInvalidator.value` to establish a state
+                                // dependency.
+                                // When the underlying AndroidView's height changes, the state
+                                // updates,
+                                // forcing Compose to re-run the lookahead measurement pass.
+                                @Suppress("UNUSED_EXPRESSION") lookaheadInvalidator.value
+                            }
+
+                            measurable.measure(constraints).run {
+                                layout(width, height) { place(IntOffset.Zero) }
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
         factory = { context ->
             // Inflate with the existing dialog xml layout and bind it with the manager
             val view =
                 LayoutInflater.from(context).inflate(R.layout.internet_connectivity_details, null)
-            viewModel.internetDetailsContentManager.bind(view, coroutineScope)
+
+            view.addOnLayoutChangeListener(layoutListener)
+
+            val contentListener =
+                object : InternetDetailsContentManager.Listener {
+                    override fun onContentDataUpdated() {
+                        // Mark the content as ready upon the first content update.
+                        isContentReady = true
+                        onContentReadyCallback()
+                        viewModel.internetDetailsContentManager.removeListener(this)
+                    }
+                }
+
+            viewModel.internetDetailsContentManager.addListener(contentListener)
+            viewModel.internetDetailsContentManager.bind(
+                contentView = view,
+                dialog = null,
+                coroutineScope = coroutineScope,
+            )
 
             view.findViewById<ComposeView>(R.id.internet_extras_compose).setContent {
                 PlatformTheme {
@@ -113,9 +134,11 @@ fun InternetDetailsContent(viewModel: InternetDetailsViewModel) {
             }
 
             view
-            // TODO: b/377388104 - Polish the internet details view UI
         },
-        onRelease = { viewModel.internetDetailsContentManager.unBind() },
+        onRelease = {
+            it.removeOnLayoutChangeListener(layoutListener)
+            viewModel.internetDetailsContentManager.unBind()
+        },
     )
 }
 

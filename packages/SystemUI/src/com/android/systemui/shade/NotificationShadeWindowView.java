@@ -230,7 +230,6 @@ public class NotificationShadeWindowView extends WindowRootView {
     @Override
     public void onMovedToDisplay(int displayId, Configuration config) {
         super.onMovedToDisplay(displayId, config);
-        ShadeWindowGoesAround.isUnexpectedlyInLegacyMode();
         ShadeTraceLogger.logOnMovedToDisplay(displayId, config);
         if (mConfigurationForwarder != null) {
             mConfigurationForwarder.dispatchOnMovedToDisplay(displayId, config);
@@ -262,7 +261,6 @@ public class NotificationShadeWindowView extends WindowRootView {
     }
 
     public void setConfigurationForwarder(ConfigurationForwarder configurationForwarder) {
-        ShadeWindowGoesAround.isUnexpectedlyInLegacyMode();
         mConfigurationForwarder = configurationForwarder;
     }
 

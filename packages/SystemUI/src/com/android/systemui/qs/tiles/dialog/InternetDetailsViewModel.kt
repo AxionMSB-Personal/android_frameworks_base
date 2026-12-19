@@ -37,8 +37,9 @@ constructor(
 
     val internetDetailsContentManager by lazy {
         contentManagerFactory.create(
-            canConfigMobileData = canConfigMobileData,
-            canConfigWifi = canConfigWifi,
+            canConfigMobileData = accessPointController.canConfigMobileData(),
+            canConfigWifi = accessPointController.canConfigWifi(),
+            isInDialog = false,
         )
     }
 
@@ -47,6 +48,8 @@ constructor(
 
     override val subTitle: String
         get() = internetDetailsContentManager.subTitle
+
+    override val requiresAsyncLoading: Boolean = true
 
     override fun clickOnSettingsButton() {
         qsTileIntentUserActionHandler.handle(

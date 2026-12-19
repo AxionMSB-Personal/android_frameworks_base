@@ -32,7 +32,8 @@
     <string name="global_action_current_user">بەکارهێنەری ئێستا</string>
     <string name="global_action_users">بەکارهێنەران</string>
     <string name="clock">کاتژمێر</string>
-    <string name="status_bar_icons_title">ئایکۆنەکانی شریتی دۆخ</string>
+    <string name="accessibility_adaptive_brightness">ڕووناکیی گونجێنەر</string>
+    <string name="status_bar_icons_title">وێنۆچکەکانی شریتی دۆخ</string>
     <string name="quick_settings_ambient_display_label">ڕوونمای ئامبیێنت</string>
     <string name="accessibility_quick_settings_ambient_display_off">ڕوونمای ئامبیێنت کوژاوەتەوە.</string>
     <string name="accessibility_quick_settings_ambient_display_on">ڕوونمای ئامبیێنت داگیرساوە.</string>
@@ -64,8 +65,7 @@
     <string name="vpn_credentials_username">ناوی بەکارهێنەر</string>
     <string name="vpn_credentials_password">تێپەڕەوشە</string>
     <string name="vpn_credentials_dialog_connect">پەیوەستبوون</string>
-    <string name="accessibility_adaptive_brightness">ڕووناکیی گونجێنەر</string>
-    <string name="status_bar_firewall">بەرگری ئاگرین (Firewall)</string>
+    <string name="status_bar_firewall">بەربەستی ئاگرین</string>
     <string name="battery_notification_channel_tv">ئاگادارکردنەوەی باتری</string>
     <string name="screenshot_delete_label">سڕینەوە</string>
     <string name="screenshot_delete_description">سڕینەوەی وێنەی ڕوونما</string>

@@ -251,10 +251,6 @@ constructor(
                 radius == 0)
     }
 
-    private fun shouldScaleWithTransaction(): Boolean {
-        return Flags.spatialModelAppPushback()
-    }
-
     /**
      * If this device can render blurs.
      *

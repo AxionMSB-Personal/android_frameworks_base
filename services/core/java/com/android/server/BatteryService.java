@@ -16,7 +16,8 @@
 
 package com.android.server;
 
-import static android.os.Flags.batteryServiceSupportCurrentAdbCommand;
+import static android.os.Flags.batteryChargingInfoApi;
+import static android.os.Flags.batteryManufacturerDiagnosticsApi;
 import static android.os.Flags.stateOfHealthPublic;
 
 import static com.android.internal.logging.nano.MetricsProto.MetricsEvent;
@@ -26,6 +27,7 @@ import static java.lang.Math.abs;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.RequiresPermission;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.ActivityManagerInternal;
@@ -38,6 +40,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.content.pm.ResolveInfo;
 import android.database.ContentObserver;
+import android.hardware.health.BatteryChargingPolicy;
 import android.hardware.health.HealthInfo;
 import android.hardware.health.V2_1.BatteryCapacityLevel;
 import android.metrics.LogMaker;
@@ -88,7 +91,6 @@ import com.android.server.lights.LightsManager;
 import com.android.server.lights.LogicalLight;
 
 import org.lineageos.internal.notification.LedValues;
-import org.lineageos.internal.notification.LightsCapabilities;
 import org.lineageos.internal.notification.LineageBatteryLights;
 
 import java.io.BufferedReader;
@@ -290,11 +292,11 @@ public final class BatteryService extends SystemService {
      */
     private int mLastBroadcastInvalidCharger;
     /**
-     * The last seen charging policy. This requires the
+     * The last seen charging policy after translation from HAL. This requires the
      * {@link android.Manifest.permission#BATTERY_STATS} permission and should therefore not be
      * included in the ACTION_BATTERY_CHANGED intent extras.
      */
-    private int mLastChargingPolicy;
+    private @BatteryManager.BatteryChargingPolicy int mLastChargingPolicy;
 
     private int mSequence = 1;
 
@@ -725,7 +727,7 @@ public final class BatteryService extends SystemService {
                 }
 
                 if (mContext.checkPermission(android.Manifest.permission.SHUTDOWN, 0,
-                        ri.activityInfo.applicationInfo.uid) != PackageManager.PERMISSION_GRANTED) {
+                        ri.activityInfo.getUid()) != PackageManager.PERMISSION_GRANTED) {
                     Slog.w(TAG, "Shutdown activity " + ri.activityInfo.getComponentName()
                             + " does not have permission " + android.Manifest.permission.SHUTDOWN);
                     continue;
@@ -780,9 +782,29 @@ public final class BatteryService extends SystemService {
         }
     }
 
+    private @BatteryManager.BatteryChargingPolicy int translateHalChargingPolicy(int halPolicy) {
+        if (!batteryChargingInfoApi()) {
+            return halPolicy;
+        }
+
+        return switch (halPolicy) {
+            case BatteryChargingPolicy.LONG_LIFE ->
+                BatteryManager.CHARGING_POLICY_ADAPTIVE_LONGLIFE;
+
+            case BatteryChargingPolicy.ADAPTIVE ->
+                BatteryManager.CHARGING_POLICY_ADAPTIVE_AC;
+
+            case BatteryChargingPolicy.FORCE_FULL_CHARGE ->
+                BatteryManager.CHARGING_POLICY_FORCE_FULL_CHARGE;
+
+            default -> BatteryManager.CHARGING_POLICY_DEFAULT;
+        };
+    }
+
     private void processValuesLocked(boolean force) {
         boolean logOutlier = false;
         long dischargeDuration = 0;
+        @BatteryManager.BatteryChargingPolicy int translatedChargingPolicy;
 
         mBatteryLevelCritical =
                 mHealthInfo.batteryStatus != BatteryManager.BATTERY_STATUS_UNKNOWN
@@ -815,16 +837,12 @@ public final class BatteryService extends SystemService {
         shutdownIfNoPowerLocked();
         shutdownIfOverTempLocked();
 
-        mOemCharger = mHasOemCharger && isOemCharger();
+        translatedChargingPolicy = translateHalChargingPolicy(mHealthInfo.chargingPolicy);
 
-        if (force || mHealthInfo.chargingPolicy != mLastChargingPolicy) {
-            mLastChargingPolicy = mHealthInfo.chargingPolicy;
+        if (force || translatedChargingPolicy != mLastChargingPolicy) {
+            mLastChargingPolicy = translatedChargingPolicy;
             mHandler.post(this::notifyChargingPolicyChanged);
         }
-
-        final boolean includeChargeCounter =
-                !com.android.server.flags.Flags.rateLimitBatteryChangedBroadcast()
-                        && mHealthInfo.batteryChargeCounterUah != mLastBroadcastChargeCounter;
 
         if (force
                 || (mHealthInfo.batteryStatus != mLastBroadcastBatteryStatus
@@ -836,7 +854,6 @@ public final class BatteryService extends SystemService {
                 || mHealthInfo.batteryTemperatureTenthsCelsius != mLastBroadcastBatteryTemperature
                 || mHealthInfo.maxChargingCurrentMicroamps != mLastBroadcastMaxChargingCurrent
                 || mHealthInfo.maxChargingVoltageMicrovolts != mLastBroadcastMaxChargingVoltage
-                || includeChargeCounter
                 || mInvalidCharger != mLastBroadcastInvalidCharger
                 || mHealthInfo.batteryCycleCount != mLastBroadcastBatteryCycleCount
                 || mHealthInfo.chargingState != mLastBroadcastChargingState
@@ -1331,9 +1348,6 @@ public final class BatteryService extends SystemService {
      * Rate limit's the broadcast based on the changes in temp, voltage and chargeCounter.
      */
     private boolean rateLimitBatteryChangedBroadcast(boolean forceUpdate) {
-        if (!com.android.server.flags.Flags.rateLimitBatteryChangedBroadcast()) {
-            return false;
-        }
         if (mIsFirstBatteryChangedUpdate) {
             mLastBroadcastVoltageUpdateTime = SystemClock.elapsedRealtime();
             mLastBroadcastMaxChargingCurrentUpdateTime = SystemClock.elapsedRealtime();
@@ -1440,9 +1454,7 @@ public final class BatteryService extends SystemService {
         pw.println("  help");
         pw.println("    Print this help text.");
         String getSetOptions = "ac|usb|wireless|dock|status|level|temp|present|counter|invalid";
-        if (batteryServiceSupportCurrentAdbCommand()) {
-            getSetOptions += "|current_now|current_average";
-        }
+        getSetOptions += "|current_now|current_average";
         pw.println("  get [-f] [" + getSetOptions + "]");
         pw.println("    Gets the value of a battery state.");
         pw.println("    -f: force to get the latest property value.");
@@ -1527,14 +1539,10 @@ public final class BatteryService extends SystemService {
                         pw.println(mHealthInfo.batteryChargeCounterUah);
                         break;
                     case "current_now":
-                        if (batteryServiceSupportCurrentAdbCommand()) {
-                            pw.println(mHealthInfo.batteryCurrentMicroamps);
-                        }
+                        pw.println(mHealthInfo.batteryCurrentMicroamps);
                         break;
                     case "current_average":
-                        if (batteryServiceSupportCurrentAdbCommand()) {
-                            pw.println(mHealthInfo.batteryCurrentAverageMicroamps);
-                        }
+                        pw.println(mHealthInfo.batteryCurrentAverageMicroamps);
                         break;
                     case "temp":
                         pw.println(mHealthInfo.batteryTemperatureTenthsCelsius);
@@ -1594,15 +1602,11 @@ public final class BatteryService extends SystemService {
                             mHealthInfo.batteryChargeCounterUah = Integer.parseInt(value);
                             break;
                         case "current_now":
-                            if (batteryServiceSupportCurrentAdbCommand()) {
-                                mHealthInfo.batteryCurrentMicroamps = Integer.parseInt(value);
-                            }
+                            mHealthInfo.batteryCurrentMicroamps = Integer.parseInt(value);
                             break;
                         case "current_average":
-                            if (batteryServiceSupportCurrentAdbCommand()) {
-                                mHealthInfo.batteryCurrentAverageMicroamps =
-                                        Integer.parseInt(value);
-                            }
+                            mHealthInfo.batteryCurrentAverageMicroamps = Integer.parseInt(value);
+                            break;
                         case "temp":
                             mHealthInfo.batteryTemperatureTenthsCelsius = Integer.parseInt(value);
                             break;
@@ -1829,7 +1833,6 @@ public final class BatteryService extends SystemService {
         private final int mBatteryLedOn;
         private final int mBatteryLedOff;
         private final int mBatteryLowBehavior;
-        private final int mFlashMode;
 
         public Led(Context context, LightsManager lights) {
             mBatteryLight = lights.getLight(LightsManager.LIGHT_ID_BATTERY);
@@ -1848,10 +1851,6 @@ public final class BatteryService extends SystemService {
                     com.android.internal.R.integer.config_notificationsBatteryNearlyFullLevel);
             mBatteryLowBehavior = context.getResources().getInteger(
                     com.android.internal.R.integer.config_notificationsBatteryLowBehavior);
-            mFlashMode = LightsCapabilities.supports(context,
-                    LightsCapabilities.LIGHTS_BREATHING_LED)
-                            ? LogicalLight.LIGHT_FLASH_HARDWARE
-                            : LogicalLight.LIGHT_FLASH_TIMED;
         }
 
         /**
@@ -1887,7 +1886,7 @@ public final class BatteryService extends SystemService {
                 mBatteryLight.turnOff();
             } else if (ledValues.isPulsed()) {
                 mBatteryLight.setModes(ledValues.getBrightness());
-                mBatteryLight.setFlashing(ledValues.getColor(), mFlashMode,
+                mBatteryLight.setFlashing(ledValues.getColor(), LogicalLight.LIGHT_FLASH_TIMED,
                         ledValues.getOnMs(), ledValues.getOffMs());
             } else {
                 mBatteryLight.setModes(ledValues.getBrightness());
@@ -1918,6 +1917,7 @@ public final class BatteryService extends SystemService {
     // in BatteryManager and enforce permissions.
     private final class BatteryPropertiesRegistrar extends IBatteryPropertiesRegistrar.Stub {
         @Override
+        @RequiresPermission(value = android.Manifest.permission.BATTERY_STATS, conditional = true)
         public int getProperty(int id, final BatteryProperty prop) throws RemoteException {
             switch (id) {
                 case BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH:
@@ -1927,13 +1927,32 @@ public final class BatteryService extends SystemService {
 
                 case BatteryManager.BATTERY_PROPERTY_MANUFACTURING_DATE:
                 case BatteryManager.BATTERY_PROPERTY_FIRST_USAGE_DATE:
-                case BatteryManager.BATTERY_PROPERTY_CHARGING_POLICY:
                 case BatteryManager.BATTERY_PROPERTY_SERIAL_NUMBER:
                 case BatteryManager.BATTERY_PROPERTY_PART_STATUS:
                     mContext.enforceCallingPermission(
                             android.Manifest.permission.BATTERY_STATS, null);
                     break;
+                case BatteryManager.BATTERY_PROPERTY_CHARGING_POLICY:
+                    mContext.enforceCallingPermission(
+                            android.Manifest.permission.BATTERY_STATS, null);
+                    if (!batteryChargingInfoApi()) {
+                        break;
+                    }
+                    synchronized (mLock) {
+                        prop.setLong(mLastChargingPolicy);
+                        return 0;
+                    }
+                case BatteryManager.BATTERY_PROPERTY_MANUFACTURER:
+                case BatteryManager.BATTERY_PROPERTY_MODEL_NAME:
+                case BatteryManager.BATTERY_PROPERTY_VOLTAGE_MIN_DESIGN:
+                    mContext.enforceCallingPermission(
+                            android.Manifest.permission.BATTERY_STATS, null);
+                    if (!batteryManufacturerDiagnosticsApi()) {
+                        return -1;
+                    }
+                    break;
             }
+
             return mHealthServiceWrapper.getProperty(id, prop);
         }
         @Override

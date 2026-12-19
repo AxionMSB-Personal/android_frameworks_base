@@ -47,6 +47,7 @@ import com.android.systemui.mediaprojection.MediaProjectionMetricsLogger
 import com.android.systemui.mediaprojection.appselector.MediaProjectionAppSelectorActivity
 import com.android.systemui.mediaprojection.permission.BaseMediaProjectionPermissionContentManager
 import com.android.systemui.mediaprojection.permission.ENTIRE_SCREEN
+import com.android.systemui.mediaprojection.permission.ENTIRE_SCREEN_EXTERNAL
 import com.android.systemui.mediaprojection.permission.MediaProjectionPermissionUtils.getConnectedDisplays
 import com.android.systemui.mediaprojection.permission.SINGLE_APP
 import com.android.systemui.mediaprojection.permission.ScreenShareMode
@@ -55,6 +56,8 @@ import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.res.R
 import com.android.systemui.screenrecord.data.repository.ScreenRecordingStartStopRepository
 import com.android.systemui.screenrecord.shared.model.ScreenRecordingParameters
+import com.android.systemui.screenrecord.domain.ScreenRecordingParameters
+import com.android.systemui.screenrecord.domain.interactor.ScreenRecordingStartStopInteractor
 import com.google.android.material.materialswitch.MaterialSwitch
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -70,7 +73,7 @@ class ScreenRecordPermissionContentManager(
     private val controller: ScreenRecordUxController,
     private val activityStarter: ActivityStarter,
     private val onStartRecordingClicked: Runnable?,
-    private val screenRecordingStartStopInteractor: ScreenRecordingStartStopRepository,
+    private val screenRecordingStartStopRepository: ScreenRecordingStartStopRepository,
 ) :
     BaseMediaProjectionPermissionContentManager(
         createOptionList(displayManager),
@@ -88,7 +91,7 @@ class ScreenRecordPermissionContentManager(
         @Assisted controller: ScreenRecordUxController,
         activityStarter: ActivityStarter,
         @Assisted onStartRecordingClicked: Runnable?,
-        screenRecordingStartStopInteractor: ScreenRecordingStartStopRepository,
+        screenRecordingStartStopRepository: ScreenRecordingStartStopRepository,
     ) : this(
         hostUserHandle,
         hostUid,
@@ -98,7 +101,7 @@ class ScreenRecordPermissionContentManager(
         controller,
         activityStarter,
         onStartRecordingClicked,
-        screenRecordingStartStopInteractor,
+        screenRecordingStartStopRepository,
     )
 
     @AssistedFactory
@@ -138,7 +141,10 @@ class ScreenRecordPermissionContentManager(
 
     fun startButtonOnClicked() {
         onStartRecordingClicked?.run()
-        if (selectedScreenShareOption.mode == ENTIRE_SCREEN) {
+        if (
+            selectedScreenShareOption.mode == ENTIRE_SCREEN ||
+                selectedScreenShareOption.mode == ENTIRE_SCREEN_EXTERNAL
+        ) {
             requestScreenCapture(
                 captureTarget = null,
                 displayId = selectedScreenShareOption.displayId,
@@ -171,12 +177,13 @@ class ScreenRecordPermissionContentManager(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun initRecordOptionsView() {
-        audioSwitch = containerView.requireViewById<MaterialSwitch>(R.id.screenrecord_audio_switch)
-        tapsSwitch = containerView.requireViewById<MaterialSwitch>(R.id.screenrecord_taps_switch)
-        lowQualitySwitch = containerView.requireViewById<MaterialSwitch>(R.id.screenrecord_lowquality_switch)
-        longerDurationSwitch = containerView.requireViewById<MaterialSwitch>(R.id.screenrecord_longer_timeout_switch)
-        skipTimeSwitch = containerView.requireViewById<MaterialSwitch>(R.id.screenrecord_skip_time_switch)
-        hevcSwitch = containerView.requireViewById<MaterialSwitch>(R.id.screenrecord_hevc_switch)
+        audioSwitch = containerView.requireViewById(R.id.screenrecord_audio_switch)
+        tapsSwitch = containerView.requireViewById(R.id.screenrecord_taps_switch)
+        lowQualitySwitch = containerView.requireViewById(R.id.screenrecord_lowquality_switch)
+        longerDurationSwitch =
+            containerView.requireViewById(R.id.screenrecord_longer_timeout_switch)
+        skipTimeSwitch = containerView.requireViewById(R.id.screenrecord_skip_time_switch)
+        hevcSwitch = containerView.requireViewById(R.id.screenrecord_hevc_switch)
 
         tapsView = containerView.requireViewById(R.id.show_taps)
         updateTapsViewVisibility()
@@ -282,7 +289,7 @@ class ScreenRecordPermissionContentManager(
             if (skipTime) NO_DELAY else DELAY_MS,
             if (skipTime) NO_DELAY else INTERVAL_MS,
             {
-                screenRecordingStartStopInteractor.startRecording(
+                screenRecordingStartStopRepository.startRecording(
                     ScreenRecordingParameters(
                         captureTarget = captureTarget,
                         audioSource = audioMode,
@@ -299,7 +306,7 @@ class ScreenRecordPermissionContentManager(
                     )
                 )
             },
-            { screenRecordingStartStopInteractor.stopRecording(StopReason.STOP_UNKNOWN) },
+            { screenRecordingStartStopRepository.stopRecording(StopReason.STOP_UNKNOWN) },
         )
     }
 
@@ -521,7 +528,12 @@ class ScreenRecordPermissionContentManager(
                     ),
                     ScreenShareOption(
                         ENTIRE_SCREEN,
-                        R.string.screenrecord_permission_dialog_option_text_entire_screen,
+                        if (connectedDisplays.isEmpty()) {
+                            R.string.screenrecord_permission_dialog_option_text_entire_screen
+                        } else {
+                            R.string
+                                .screenrecord_permission_dialog_option_text_entire_screen_for_display
+                        },
                         R.string.screenrecord_permission_dialog_warning_entire_screen,
                         startButtonText =
                             R.string.screenrecord_permission_dialog_continue_entire_screen,
@@ -534,7 +546,7 @@ class ScreenRecordPermissionContentManager(
                 options +=
                     connectedDisplays.map {
                         ScreenShareOption(
-                            ENTIRE_SCREEN,
+                            ENTIRE_SCREEN_EXTERNAL,
                             R.string
                                 .screenrecord_permission_dialog_option_text_entire_screen_for_display,
                             warningText =

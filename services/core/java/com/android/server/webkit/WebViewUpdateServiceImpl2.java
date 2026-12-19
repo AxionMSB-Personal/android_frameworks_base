@@ -599,7 +599,7 @@ class WebViewUpdateServiceImpl2 {
             return VALIDITY_INCORRECT_SDK_VERSION;
         }
         if (!versionCodeGE(packageInfo.getLongVersionCode(), getMinimumVersionCode())
-                && !isDebuggable()) {
+                && !mSystemInterface.systemIsDebuggable()) {
             // Webview providers may be downgraded arbitrarily low, prevent that by enforcing
             // minimum version code. This check is only enforced for user builds.
             return VALIDITY_INCORRECT_VERSION_CODE;

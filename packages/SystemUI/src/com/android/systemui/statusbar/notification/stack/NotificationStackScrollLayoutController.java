@@ -23,7 +23,6 @@ import static com.android.app.animation.Interpolators.STANDARD;
 import static com.android.internal.jank.InteractionJankMonitor.CUJ_NOTIFICATION_SHADE_SCROLL_FLING;
 import static com.android.server.notification.Flags.screenshareNotificationHiding;
 import static com.android.systemui.Dependency.ALLOW_NOTIFICATION_LONG_PRESS_NAME;
-import static com.android.systemui.Flags.confineNotificationTouchToViewWidth;
 import static com.android.systemui.statusbar.StatusBarState.KEYGUARD;
 import static com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout.OnEmptySpaceClickListener;
 import static com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout.OnOverscrollTopChangedListener;
@@ -62,7 +61,6 @@ import com.android.internal.statusbar.IStatusBarService;
 import com.android.internal.view.OneShotPreDrawListener;
 import com.android.systemui.Dumpable;
 import com.android.systemui.ExpandHelper;
-import com.android.systemui.Flags;
 import com.android.systemui.Gefingerpoken;
 import com.android.systemui.classifier.Classifier;
 import com.android.systemui.classifier.FalsingCollector;
@@ -118,7 +116,6 @@ import com.android.systemui.statusbar.notification.headsup.HeadsUpTouchHelper;
 import com.android.systemui.statusbar.notification.headsup.HeadsUpTouchHelper.HeadsUpNotificationViewController;
 import com.android.systemui.statusbar.notification.headsup.OnHeadsUpChangedListener;
 import com.android.systemui.statusbar.notification.init.NotificationsController;
-import com.android.systemui.statusbar.notification.promoted.PromotedNotificationUi;
 import com.android.systemui.statusbar.notification.row.ActivatableNotificationView;
 import com.android.systemui.statusbar.notification.row.ExpandableNotificationRow;
 import com.android.systemui.statusbar.notification.row.ExpandableView;
@@ -126,7 +123,7 @@ import com.android.systemui.statusbar.notification.row.NotificationGuts;
 import com.android.systemui.statusbar.notification.row.NotificationGutsManager;
 import com.android.systemui.statusbar.notification.row.NotificationSnooze;
 import com.android.systemui.statusbar.notification.shared.GroupHunAnimationFix;
-import com.android.systemui.statusbar.notification.shared.NotificationBundleUi;
+import com.android.systemui.statusbar.notification.shared.NsslTouchDispatchFix;
 import com.android.systemui.statusbar.notification.stack.ui.viewbinder.NotificationListViewBinder;
 import com.android.systemui.statusbar.phone.HeadsUpAppearanceController;
 import com.android.systemui.statusbar.phone.KeyguardBypassController;
@@ -144,6 +141,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import javax.inject.Inject;
 import javax.inject.Named;
@@ -205,6 +203,10 @@ public class NotificationStackScrollLayoutController implements Dumpable {
     private NotificationSwipeHelper mSwipeHelper;
     @Nullable
     private Boolean mHistoryEnabled;
+
+    /**
+     * Current status bar state
+     */
     private int mBarState;
     private HeadsUpAppearanceController mHeadsUpAppearanceController;
 
@@ -332,10 +334,11 @@ public class NotificationStackScrollLayoutController implements Dumpable {
     /**
      * A list of visible status bar chips with their key and their absolute on-screen bounds.
      *
-     * Note that this list can contain both notification keys, as well as keys for other types of
-     * chips like screen recording.
+     * If [Flags.statusBarHunAnimationCall()] is enabled, then this map contains only notification
+     * keys. If that flag is disabled, this map can contain both notification keys, as well as keys
+     * for other types of chips like screen recording.
      */
-    private Map<String, RectF> mVisibleStatusBarChips = new HashMap<>();
+    private Map<String, RectF> mVisibleStatusBarNotificationChips = new HashMap<>();
 
     private final NotificationListViewBinder mViewBinder;
 
@@ -428,9 +431,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                 return;
             }
             if (view instanceof ExpandableNotificationRow row) {
-                StatusBarNotification sbn = NotificationBundleUi.isEnabled()
-                        ? row.getEntryAdapter().getSbn()
-                        : row.getEntryLegacy().getSbn();
+                StatusBarNotification sbn = row.getEntryAdapter().getSbn();
                 if (sbn != null) {
                     mMetricsLogger.write(sbn.getLogMaker()
                             .setCategory(MetricsEvent.ACTION_TOUCH_GEAR)
@@ -453,9 +454,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         @Override
         public void onMenuShown(View row) {
             if (row instanceof ExpandableNotificationRow notificationRow) {
-                StatusBarNotification sbn = NotificationBundleUi.isEnabled()
-                        ? notificationRow.getEntryAdapter().getSbn()
-                        : notificationRow.getEntryLegacy().getSbn();
+                StatusBarNotification sbn = notificationRow.getEntryAdapter().getSbn();
                 if (sbn != null) {
                     mMetricsLogger.write(sbn.getLogMaker()
                             .setCategory(MetricsEvent.ACTION_REVEAL_GEAR)
@@ -639,7 +638,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                             ev.getY(),
                             true /* requireMinHeight */,
                             false /* ignoreDecors */,
-                            !confineNotificationTouchToViewWidth() /* ignoreWidth */);
+                            !SceneContainerFlag.isEnabled() /* ignoreWidth */);
 
                     // Verify the MotionEvent x,y are actually inside the touch area of the shelf,
                     // since the shelf may be animated down to a collapsed size on keyguard.
@@ -655,10 +654,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                         ExpandableNotificationRow parent = row.getNotificationParent();
                         if (parent != null && parent.areChildrenExpanded()
                                 && (parent.areGutsExposed()
-                                || mSwipeHelper.getExposedMenuView() == parent
-                                || (parent.getAttachedChildren().size() == 1
-                                && mDismissibilityProvider.isDismissable(parent.getKey())
-                                && !NotificationBundleUi.isEnabled()))) {
+                                || mSwipeHelper.getExposedMenuView() == parent)) {
                             // In this case the group is expanded and showing the menu for the
                             // group, further interaction should apply to the group, not any
                             // child notifications so we use the parent of the child. We also do the
@@ -745,9 +741,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
 
                 @Override
                 public void onChildSnapBackOvershoots() {
-                    if (Flags.magneticNotificationSwipes()) {
-                        mMagneticNotificationRowManager.resetRoundness();
-                    }
+                    mMagneticNotificationRowManager.resetRoundness();
                 }
 
                 @Override
@@ -765,10 +759,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                 }
 
                 private boolean canHeadsUpBeCancelled(ExpandableNotificationRow row) {
-                    final boolean cannotFullScreen = NotificationBundleUi.isEnabled()
-                            ? !row.getEntryAdapter().isFullScreenCapable()
-                            : (row.getEntryLegacy().getSbn().getNotification().fullScreenIntent
-                                    == null);
+                    final boolean cannotFullScreen = !row.getEntryAdapter().isFullScreenCapable();
 
                     return row.isPinned()
                             && !canChildBeDismissed(row)
@@ -934,7 +925,9 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mDismissibilityProvider = dismissibilityProvider;
         mActivityStarter = activityStarter;
         mSensitiveNotificationProtectionController = sensitiveNotificationProtectionController;
-        mView.passSplitShadeStateController(splitShadeStateController);
+        if (!SceneContainerFlag.isEnabled()) {
+            mView.passSplitShadeStateController(splitShadeStateController);
+        }
         mMagneticNotificationRowManager = magneticNotificationRowManager;
         mSectionsManager = sectionsManager;
         if (SceneContainerFlag.isEnabled()) {
@@ -1194,8 +1187,15 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mView.setOnEmptySpaceClickListener(listener);
     }
 
-    public void setTrackingHeadsUp(ExpandableNotificationRow expandableNotificationRow) {
-        mView.setTrackingHeadsUp(expandableNotificationRow);
+    public void setTrackingHeadsUp(ExpandableNotificationRow row, String caller) {
+        if (HeadsUpTouchHelper.DEBUG) {
+            String key = "null";
+            if (row != null) {
+                key = row.getKey();
+            }
+            Log.i(HeadsUpTouchHelper.TAG, caller + " => NSSLC.setTrackingHeadsUp: " + key);
+        }
+        mView.setTrackingHeadsUp(row);
     }
 
     public void wakeUpFromPulse() {
@@ -1493,7 +1493,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
      */
     public void setBlurRadius(float blurRadius) {
         if (blurRadius > 0.0f) {
-            debugLog(
+            debugLog(() ->
                     "Setting blur RenderEffect for NotificationStackScrollLayoutController with "
                             + "radius " + blurRadius);
             mView.setRenderEffect(RenderEffect.createBlurEffect(
@@ -1501,16 +1501,19 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                     blurRadius,
                     Shader.TileMode.CLAMP));
         } else {
-            debugLog("Resetting blur RenderEffect for NotificationStackScrollLayoutController");
+            debugLog(() ->
+                    "Resetting blur RenderEffect for NotificationStackScrollLayoutController");
             mView.setRenderEffect(null);
         }
     }
 
     private void updateAlpha() {
         if (mView != null) {
-            float newAlpha = Math.min(mMaxAlphaForRebind,
-                    Math.min(Math.min(mMaxAlphaFromView, mMaxAlphaForKeyguard),
-                            Math.min(mMaxAlphaForUnhide, mMaxAlphaForGlanceableHub)));
+            float newAlpha = mMaxAlphaFromView;
+            newAlpha = Math.min(newAlpha, mMaxAlphaForUnhide);
+            newAlpha = Math.min(newAlpha, mMaxAlphaForRebind);
+            newAlpha = Math.min(newAlpha, mMaxAlphaForGlanceableHub);
+            newAlpha = Math.min(newAlpha, mMaxAlphaForKeyguard);
             mView.setAlpha(newAlpha);
         }
     }
@@ -1653,16 +1656,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mView.setExpandedHeight(expandedHeight);
     }
 
-    /**
-     * Sets the QS header. Used to check if a touch is within its bounds.
-     */
-    public void setQsHeader(ViewGroup view) {
-        QSComposeFragment.assertInLegacyMode();
-        mView.setQsHeader(view);
-    }
-
     public void setQsHeaderBoundsProvider(QSHeaderBoundsProvider qsHeaderBoundsProvider) {
-        QSComposeFragment.isUnexpectedlyInLegacyMode();
         mView.setQsHeaderBoundsProvider(qsHeaderBoundsProvider);
     }
 
@@ -1740,19 +1734,13 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         return mView.getFirstChildNotGone();
     }
 
-    /** Sets the list of visible status bar chips. */
-    public void updateVisibleStatusBarChips(Map<String, RectF> visibleStatusBarChips) {
-        mVisibleStatusBarChips = visibleStatusBarChips;
+    /** Sets the list of visible status bar notification chips. */
+    public void updateVisibleStatusBarNotificationChips(Map<String, RectF> visibleStatusBarChips) {
+        mVisibleStatusBarNotificationChips = visibleStatusBarChips;
     }
 
     public void generateHeadsUpAnimation(NotificationEntry entry, boolean isHeadsUp) {
-        RectF chipBounds;
-        if (PromotedNotificationUi.isEnabled()) {
-            chipBounds = mVisibleStatusBarChips.getOrDefault(entry.getKey(), null);
-        } else {
-            chipBounds = null;
-        }
-
+        RectF chipBounds = mVisibleStatusBarNotificationChips.getOrDefault(entry.getKey(), null);
         mView.generateHeadsUpAnimation(entry, isHeadsUp, chipBounds);
     }
 
@@ -1846,19 +1834,12 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             final List<EntryWithDismissStats>
                     entriesWithRowsDismissedFromShade = new ArrayList<>();
             for (ExpandableNotificationRow row : viewsToRemove) {
-                if (NotificationBundleUi.isEnabled()) {
-                    EntryAdapter entryAdapter = row.getEntryAdapter();
-                    entriesWithRowsDismissedFromShade.add(
-                            new EntryWithDismissStats(null,
-                                    getDismissedByUserStats(entryAdapter.getKey()),
-                                    entryAdapter.getKey(),
-                                    entryAdapter.getBackingHashCode()));
-                } else {
-                    final NotificationEntry entry = row.getEntryLegacy();
-                    entriesWithRowsDismissedFromShade.add(
-                            new EntryWithDismissStats(entry, getDismissedByUserStats(entry),
-                                    entry.getKey(), entry.hashCode()));
-                }
+                EntryAdapter entryAdapter = row.getEntryAdapter();
+                entriesWithRowsDismissedFromShade.add(
+                        new EntryWithDismissStats(
+                                getDismissedByUserStats(entryAdapter.getKey()),
+                                entryAdapter.getKey(),
+                                entryAdapter.getBackingHashCode()));
             }
             mNotifCollection.dismissNotifications(entriesWithRowsDismissedFromShade,
                     /* fromBundle= */ false);
@@ -1977,8 +1958,8 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                 }
 
                 @Override
-                public void setTrackedHeadsUp(ExpandableNotificationRow expandableNotificationRow) {
-                    setTrackingHeadsUp(expandableNotificationRow);
+                public void setTrackedHeadsUp(ExpandableNotificationRow row, String reason) {
+                    setTrackingHeadsUp(row, reason + " => HeadsUpNotificationViewController");
                 }
 
                 @Override
@@ -2125,8 +2106,8 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         }
 
         @Override
-        public void onHeightChanged(ExpandableView view, boolean needsAnimation) {
-            mView.onChildHeightChanged(view, needsAnimation);
+        public void onHeightChanged(ExpandableView view, boolean needsAnimation, String caller) {
+            mView.onChildHeightChanged(view, needsAnimation, "NSSLC.onHeightChanged");
         }
 
         @Override
@@ -2141,11 +2122,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                 mHeadsUpAppearanceController.updateHeadsUpAndPulsingRoundness(row);
                 if (GroupHunAnimationFix.isEnabled() && !animatingAway) {
                     // invalidate list to make sure the row is sorted to the correct section
-                    if (NotificationBundleUi.isEnabled()) {
-                        row.getEntryAdapter().onEntryAnimatingAwayEnded();
-                    } else {
-                        mHeadsUpManager.onEntryAnimatingAwayEnded(row.getEntryLegacy());
-                    }
+                    row.getEntryAdapter().onEntryAnimatingAwayEnded();
                 }
             });
         }
@@ -2178,42 +2155,57 @@ public class NotificationStackScrollLayoutController implements Dumpable {
 
             NotificationGuts guts = mNotificationGutsManager.getExposedGuts();
 
-            boolean longPressWantsIt = false;
-            if (mLongPressedView != null && !skipForDragging) {
-                longPressWantsIt = mSwipeHelper.onInterceptTouchEvent(ev);
+            final boolean longPressWantsIt = mLongPressedView != null
+                    && !skipForDragging && mSwipeHelper.onInterceptTouchEvent(ev);
+
+            final boolean expandWantsIt;
+            if (NsslTouchDispatchFix.isEnabled()) {
+                // Intercept the touches as soon as the swipe starts to expand a Notification,
+                // otherwise this gesture might be interpreted as a click on the Notification.
+                expandWantsIt = mView.isExpandingNotification();
+            } else {
+                expandWantsIt = mLongPressedView == null
+                        && !mSwipeHelper.isSwiping()
+                        && !mView.getOnlyScrollingInThisMotion()
+                        && guts == null && !skipForDragging
+                        && mView.getExpandHelper().onInterceptTouchEvent(ev);
             }
-            boolean expandWantsIt = false;
-            if (mLongPressedView == null && !mSwipeHelper.isSwiping()
-                    && !mView.getOnlyScrollingInThisMotion() && guts == null && !skipForDragging) {
-                expandWantsIt = mView.getExpandHelper().onInterceptTouchEvent(ev);
+
+            final boolean lockscreenExpandWantsIt = shouldLockscreenExpandHandleTouch()
+                    && getLockscreenExpandTouchHelper().onInterceptTouchEvent(ev);
+
+            final boolean scrollWantsIt;
+            if (NsslTouchDispatchFix.isEnabled()) {
+                // Send this touch event to the scroller if it might be used for:
+                //  - Dragging over Lockscreen (to open the Shade)
+                //  - Dragging on the scrollable stack (to scroll the placeholder)
+                //  - Drag down on a Notif to expand it (to avoid Scene changes in the same motion)
+                scrollWantsIt = mLongPressedView == null
+                        && !mSwipeHelper.isSwiping() // horizontal swipe to dismiss
+                        && !lockscreenExpandWantsIt // vertical swipe to expand over lockscreen
+                        && mView.onInterceptTouchEventScroll(ev);
+            } else {
+                scrollWantsIt = mLongPressedView == null
+                        && !mSwipeHelper.isSwiping() // horizontal swipe to dismiss
+                        && !mView.isExpandingNotification() // vertical swipe to expand
+                        && !lockscreenExpandWantsIt // vertical swipe to expand over lockscreen
+                        && !skipForDragging
+                        && mView.onInterceptTouchEventScroll(ev);
             }
-            boolean lockscreenExpandWantsIt = false;
-            if (shouldLockscreenExpandHandleTouch()) {
-                lockscreenExpandWantsIt =
-                        getLockscreenExpandTouchHelper().onInterceptTouchEvent(ev);
-            }
-            boolean scrollWantsIt = false;
-            if (mLongPressedView == null
-                    && !mSwipeHelper.isSwiping() // horizontal swipe to dismiss
-                    && !mView.isExpandingNotification() // vertical swipe to expand
-                    && !lockscreenExpandWantsIt // vertical swipe to expand over lockscreen
-                    && !skipForDragging) {
-                scrollWantsIt = mView.onInterceptTouchEventScroll(ev);
-            }
-            boolean hunWantsIt = false;
-            if (shouldHeadsUpHandleTouch()) {
-                hunWantsIt = mHeadsUpTouchHelper.onInterceptTouchEvent(ev);
-            }
-            boolean swipeWantsIt = false;
-            if (mLongPressedView == null && !mView.isBeingDragged()
+
+            final boolean hunWantsIt = shouldHeadsUpHandleTouch()
+                    && mHeadsUpTouchHelper.onInterceptTouchEvent(ev);
+
+            final boolean swipeWantsIt  = mLongPressedView == null
+                    && !mView.isBeingDragged()
                     && !mView.isExpandingNotification()
                     && !mView.getExpandedInThisMotion()
                     && !lockscreenExpandWantsIt
                     && !mView.getOnlyScrollingInThisMotion()
                     && !mView.getDisallowDismissInThisMotion()
-                    && !skipForDragging) {
-                swipeWantsIt = mSwipeHelper.onInterceptTouchEvent(ev);
-            }
+                    && !skipForDragging
+                    && mSwipeHelper.onInterceptTouchEvent(ev);
+
             // Check if we need to clear any snooze leavebehinds
             boolean isUp = ev.getActionMasked() == MotionEvent.ACTION_UP;
             if (!NotificationSwipeHelper.isTouchInView(ev, guts) && isUp && !swipeWantsIt &&
@@ -2235,6 +2227,15 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                     && ev.getActionMasked() != MotionEvent.ACTION_DOWN) {
                 mJankMonitor.begin(mView, CUJ_NOTIFICATION_SHADE_SCROLL_FLING);
             }
+            debugLog(()->
+                    "onInterceptTouchEvent: " + motionEventToDebugString(ev)
+                            + ", swipeWantsIt: " + swipeWantsIt
+                            + ", scrollWantsIt: " + scrollWantsIt
+                            + ", expandWantsIt: " + expandWantsIt
+                            + ", longPressWantsIt: " + longPressWantsIt
+                            + ", hunWantsIt: " + hunWantsIt
+                            + ", lockscreenExpandWantsIt: " + lockscreenExpandWantsIt
+            );
             return swipeWantsIt || scrollWantsIt || expandWantsIt || longPressWantsIt || hunWantsIt
                     || lockscreenExpandWantsIt;
         }
@@ -2245,15 +2246,28 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             boolean isCancelOrUp = ev.getActionMasked() == MotionEvent.ACTION_CANCEL
                     || ev.getActionMasked() == MotionEvent.ACTION_UP;
             mView.handleEmptySpaceClick(ev);
-            boolean longPressWantsIt = false;
-            if (guts != null && mLongPressedView != null) {
-                longPressWantsIt = mSwipeHelper.onTouchEvent(ev);
-            }
+
+            final boolean longPressWantsIt = guts != null
+                    && mLongPressedView != null
+                    && mSwipeHelper.onTouchEvent(ev);
+
             boolean expandWantsIt = false;
             boolean onlyScrollingInThisMotion = mView.getOnlyScrollingInThisMotion();
             boolean expandingNotification = mView.isExpandingNotification();
-            if (mLongPressedView == null && mView.getIsExpanded()
-                    && !mSwipeHelper.isSwiping() && !onlyScrollingInThisMotion && guts == null) {
+
+            final boolean showTouchToExpandHelper;
+            if (NsslTouchDispatchFix.isEnabled()) {
+                showTouchToExpandHelper = false;
+                // Handle the touch if it was used for expanding a notification.
+                expandWantsIt = mView.isExpandingNotification() || mView.getExpandedInThisMotion();
+            } else {
+                showTouchToExpandHelper = mLongPressedView == null
+                        && mView.getIsExpanded()
+                        && !mSwipeHelper.isSwiping()
+                        && !onlyScrollingInThisMotion
+                        && guts == null;
+            }
+            if (showTouchToExpandHelper) {
                 ExpandHelper expandHelper = mView.getExpandHelper();
                 if (isCancelOrUp) {
                     expandHelper.onlyObserveMovements(false);
@@ -2263,6 +2277,8 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                 expandingNotification = mView.isExpandingNotification();
                 if (mView.getExpandedInThisMotion() && !expandingNotification && wasExpandingBefore
                         && !mView.getDisallowScrollingInThisMotion()) {
+                    debugLog(()->"onTouchEvent: expansion finished, ev: "
+                            + motionEventToDebugString(ev));
                     // Finish expansion here, as this gesture will be marked to be sent to
                     // scene container
                     if (SceneContainerFlag.isEnabled() && !isCancelOrUp) {
@@ -2272,35 +2288,63 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                     }
                 }
             }
+
             // true when a notification is being dragged to expand over the lockscreen
-            boolean lockscreenExpandWantsIt = false;
-            if (shouldLockscreenExpandHandleTouch()) {
-                lockscreenExpandWantsIt = getLockscreenExpandTouchHelper().onTouchEvent(ev);
+            final boolean lockscreenExpandWantsIt = shouldLockscreenExpandHandleTouch()
+                    && getLockscreenExpandTouchHelper().onTouchEvent(ev);
+            if (lockscreenExpandWantsIt) {
+                mView.startDraggingOnLockscreen();
             }
-            boolean horizontalSwipeWantsIt = false;
-            boolean scrollerWantsIt = false;
             // NOTE: the order of these is important. If reversed, onScrollTouch will reset on an
             // UP event, causing horizontalSwipeWantsIt to be set to true on vertical swipes.
-            if (mLongPressedView == null && !mView.isBeingDragged()
+            final boolean horizontalSwipeWantsIt = mLongPressedView == null
+                    && !mView.isBeingDragged()
                     && !expandingNotification
                     && !lockscreenExpandWantsIt
                     && !mView.getExpandedInThisMotion()
                     && !onlyScrollingInThisMotion
-                    && !mView.getDisallowDismissInThisMotion()) {
-                horizontalSwipeWantsIt = mSwipeHelper.onTouchEvent(ev);
-            }
-            if (mLongPressedView == null && mView.isExpanded() && !mSwipeHelper.isSwiping()
-                    && !expandingNotification && !lockscreenExpandWantsIt
-                    && !mView.getDisallowScrollingInThisMotion()) {
-                scrollerWantsIt = mView.onScrollTouch(ev);
-            }
-            boolean hunWantsIt = false;
-            if (shouldHeadsUpHandleTouch()) {
-                hunWantsIt = mHeadsUpTouchHelper.onTouchEvent(ev);
-                if (hunWantsIt) {
-                    mView.startDraggingOnHun();
+                    && !mView.getDisallowDismissInThisMotion()
+                    && mSwipeHelper.onTouchEvent(ev);
+
+            final boolean scrollerWantsIt;
+            if (NsslTouchDispatchFix.isEnabled()) {
+                // Propose this touch event to the scroller if it might be used for:
+                //  - Dragging over Lockscreen (to open the Shade)
+                //  - Dragging on the scrollable stack (to scroll the placeholder)
+                //  - Drag down on a Notif to expand it (to avoid Scene changes in the same motion)
+                scrollerWantsIt = mLongPressedView == null
+                        && mView.isExpanded()
+                        && !mSwipeHelper.isSwiping()
+                        && !lockscreenExpandWantsIt
+                        && !mView.getDisallowScrollingInThisMotion()
+                        && mView.offerScrollTouchToScroller(ev);
+
+                // Claim this motion from the SceneContainer if it is used for:
+                //  - Long press
+                //  - Horizontal swipe
+                boolean shouldClaimTouchFromSceneFramework = mLongPressedView != null
+                        || mSwipeHelper.isSwiping()
+                        || mView.getDisallowScrollingInThisMotion();
+
+                if (shouldClaimTouchFromSceneFramework) {
+                    mView.claimTouchFromSceneFramework(ev);
                 }
+            } else {
+                scrollerWantsIt = mLongPressedView == null
+                        && mView.isExpanded()
+                        && !mSwipeHelper.isSwiping()
+                        && !expandingNotification
+                        && !lockscreenExpandWantsIt
+                        && !mView.getDisallowScrollingInThisMotion()
+                        && mView.onScrollTouch(ev);
             }
+
+            // hunWantsIt means that the hun would like to keep listening to the rest of gesture
+            // this is different to: the HUN claims the gesture and marks NSSL as being dragged
+            // right away.
+            final boolean hunWantsIt =
+                    shouldHeadsUpHandleTouch()
+                            && mHeadsUpTouchHelper.onTouchEvent(ev);
 
             // Check if we need to clear any snooze leavebehinds
             if (guts != null && !NotificationSwipeHelper.isTouchInView(ev, guts)
@@ -2323,8 +2367,41 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             if (!SceneContainerFlag.isEnabled()) {
                 traceJankOnTouchEvent(ev.getActionMasked(), scrollerWantsIt);
             }
-            return horizontalSwipeWantsIt || scrollerWantsIt || expandWantsIt || longPressWantsIt
-                    || hunWantsIt || lockscreenExpandWantsIt;
+            boolean result = horizontalSwipeWantsIt || scrollerWantsIt || expandWantsIt
+                    || longPressWantsIt || hunWantsIt || lockscreenExpandWantsIt;
+
+            // Variables passed into lambda needs to be effectively final
+            final boolean finalExpandWantsIt = expandWantsIt;
+            final boolean finalExpandingNotification = expandingNotification;
+            final boolean finalLongPressWantsIt = longPressWantsIt;
+            debugLog(()->
+                    "onTouchEvent: " + motionEventToDebugString(ev)
+                            + ", horizontalSwipeWantsIt: " + horizontalSwipeWantsIt
+                            + ", scrollerWantsIt: " + scrollerWantsIt
+                            + ", expandWantsIt: " + finalExpandWantsIt
+                            + ", expandingNotification: " + finalExpandingNotification
+                            + ", longPressWantsIt: " + finalLongPressWantsIt
+                            + ", hunWantsIt: " + hunWantsIt
+                            + ", lockscreenExpandWantsIt: " + lockscreenExpandWantsIt
+            );
+            return result;
+        }
+
+        private String motionEventToDebugString(MotionEvent ev) {
+            StringBuilder builder = new StringBuilder("Action: ");
+            builder.append(
+                    switch (ev.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN -> "DOWN";
+                        case MotionEvent.ACTION_UP -> "UP";
+                        case MotionEvent.ACTION_MOVE -> "MOVE";
+                        case MotionEvent.ACTION_CANCEL -> "CANCEL";
+                        case MotionEvent.ACTION_POINTER_DOWN -> "POINTER_DOWN";
+                        case MotionEvent.ACTION_POINTER_UP -> "POINTER_UP";
+                        default -> "OTHER: " + ev.getActionMasked();
+                    }
+            )
+                    .append(", pointerIdx: ").append(ev.getActionIndex());
+            return builder.toString();
         }
 
         @NonNull
@@ -2358,8 +2435,13 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             }
         }
 
+        /**
+         * @return Whether the mLockscreenShadeTransitionController should handle the touch.
+         */
         private boolean shouldLockscreenExpandHandleTouch() {
-            return SceneContainerFlag.isEnabled() && mLongPressedView == null
+            return SceneContainerFlag.isEnabled()
+                    && isOnLockscreen()
+                    && mLongPressedView == null
                     && !mSwipeHelper.isSwiping();
         }
 
@@ -2369,9 +2451,14 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         }
     }
 
-    private void debugLog(String msg) {
+    @VisibleForTesting
+    boolean isOnLockscreen() {
+        return mView.isOnLockscreen();
+    }
+
+    private void debugLog(@NonNull Supplier<String> msgSupplier) {
         if (DEBUG) {
-            Log.d(TAG, msg);
+            Log.d(TAG, msgSupplier.get());
         }
     }
 }
