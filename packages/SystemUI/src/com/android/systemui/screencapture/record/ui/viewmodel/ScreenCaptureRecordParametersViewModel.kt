@@ -79,21 +79,6 @@ constructor(
 
     val hevc: Boolean by interactor::hevc
 
-    val lowQuality: Boolean? by
-        interactor.parameters
-            .map { it.lowQuality }
-            .hydratedStateOf("ScreenCaptureAudioSourceViewModel#lowQuality", null)
-
-    val longerDuration: Boolean? by
-        interactor.parameters
-            .map { it.longerDuration }
-            .hydratedStateOf("ScreenCaptureAudioSourceViewModel#longerDuration", null)
-
-    val hevc: Boolean? by
-        interactor.parameters
-            .map { it.hevc }
-            .hydratedStateOf("ScreenCaptureAudioSourceViewModel#hevc", null)
-
     var shouldRecordDevice: Boolean
         get() =
             with(interactor) {
@@ -175,18 +160,6 @@ constructor(
 
     fun setHevc(hevc: Boolean) {
         interactor.hevc = hevc
-    }
-
-    fun setLowQuality(lowQuality: Boolean) {
-        interactor.setLowQuality(lowQuality)
-    }
-
-    fun setLongerDuration(longerDuration: Boolean) {
-        interactor.setLongerDuration(longerDuration)
-    }
-
-    fun setHevc(hevc: Boolean) {
-        interactor.setHevc(hevc)
     }
 
     @AssistedFactory

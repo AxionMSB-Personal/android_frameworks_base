@@ -23,7 +23,6 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.shared.model.Scenes
-import com.android.systemui.shared.clocks.ClockSettingsRepository
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -101,8 +100,7 @@ constructor(
                 notificationStackAppearanceInteractor.constrainedAvailableSpace,
                 sharedNotificationContainerInteractor.useExtraShelfSpace,
                 sharedNotificationContainerInteractor.notificationStackChanged,
-                ClockSettingsRepository.topPaddingDp,
-            ) { showLimited, availableHeight, useExtraShelfSpace, _, _ ->
+            ) { showLimited, availableHeight, useExtraShelfSpace, _ ->
                 if (showLimited) {
                     LockscreenDisplayConfig(
                         isOnLockscreen = true,

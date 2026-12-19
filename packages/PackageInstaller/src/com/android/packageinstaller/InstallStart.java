@@ -131,7 +131,7 @@ public class InstallStart extends Activity {
         boolean isDocumentsManager = checkPermission(Manifest.permission.MANAGE_DOCUMENTS,
                 -1, callingUid) == PackageManager.PERMISSION_GRANTED;
         boolean isSystemDownloadsProvider = PackageUtil.getSystemDownloadsProviderInfo(
-                mPackageManager, callingUid) != null;
+                                                mPackageManager, callingUid) != null;
 
         // By default, the originatingUid is callingUid. If the caller is the system download
         // provider or the documents manager, we parse the originatingUid from the

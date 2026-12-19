@@ -47,8 +47,7 @@ import dagger.Subcomponent;
         PodModulePhone.class,
         SystemUICoreStartableModule.class,
         SysUIUnfoldModule.class,
-        WallpaperModule.class,
-        AxionStartableModule.class})
+        WallpaperModule.class})
 public interface ReferenceSysUIComponent extends SysUIComponent {
 
     /**

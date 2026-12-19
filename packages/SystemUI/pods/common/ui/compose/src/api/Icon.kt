@@ -16,23 +16,15 @@
 
 package com.android.systemui.common.ui.compose
 
-import androidx.compose.foundation.Image
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.painterResource
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.systemui.common.shared.model.Icon
-import com.android.systemui.statusbar.connectivity.ThemeIconController
 
 /**
  * Icon composable that draws [icon] using [tint].
@@ -48,7 +40,15 @@ public fun Icon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
-    IconInternal(icon, modifier, tint)
+    val contentDescription = icon.contentDescription?.load()
+    when (icon) {
+        is Icon.Loaded -> {
+            Icon(rememberDrawablePainter(icon.drawable), contentDescription, modifier, tint)
+        }
+        is Icon.Resource -> {
+            Icon(painterResource(icon.resId), contentDescription, modifier, tint)
+        }
+    }
 }
 
 /**
@@ -59,41 +59,27 @@ public fun Icon(
  * Note: Some drawables aren't compatible with [rememberDrawablePainter], used here for
  * [Icon.Loaded] icons, and won't be resized from their intrinsic size (b/394738023).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 public fun Icon(icon: Icon, tint: (() -> Color)?, modifier: Modifier = Modifier) {
-    IconInternal(icon, modifier, tint?.invoke() ?: LocalContentColor.current)
-}
-
-@Composable
-private fun IconInternal(icon: Icon, modifier: Modifier, tint: Color) {
-    val context = LocalContext.current
+    val localContentColor = LocalContentColor.current
     val contentDescription = icon.contentDescription?.load()
-
     when (icon) {
         is Icon.Loaded -> {
             Icon(
-                bitmap = remember(icon.drawable) {
-                    icon.drawable.toBitmap().asImageBitmap()
-                },
-                contentDescription = contentDescription,
-                modifier = modifier,
-                tint = tint,
+                rememberDrawablePainter(icon.drawable),
+                tint ?: { localContentColor },
+                contentDescription,
+                modifier,
             )
         }
         is Icon.Resource -> {
-            val themeVer by ThemeIconController.themeVersion.collectAsStateWithLifecycle()
-            val drawable = remember(icon.resId, themeVer) {
-                ThemeIconController.getThemedQsIcon(context, icon.resId)
-                    ?: ContextCompat.getDrawable(context, icon.resId)
-            }
-            if (drawable != null) {
-                Image(
-                    painter = rememberDrawablePainter(drawable),
-                    contentDescription = contentDescription,
-                    colorFilter = if (tint == Color.Unspecified) null else ColorFilter.tint(tint),
-                    modifier = modifier,
-                )
-            }
+            Icon(
+                painterResource(icon.resId),
+                tint ?: { localContentColor },
+                contentDescription,
+                modifier,
+            )
         }
     }
 }

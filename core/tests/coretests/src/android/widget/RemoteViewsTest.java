@@ -85,7 +85,6 @@ import androidx.annotation.Nullable;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
-import org.junit.Ignore;
 
 import com.android.frameworks.coretests.R;
 

@@ -153,16 +153,6 @@ class PhoneStatusBarViewControllerTest(flags: FlagsParameterization) : SysuiTest
                 mStatusOverlayHoverListenerFactory.createDarkAwareListener(any(), anyOrNull<Int>())
             )
             .thenReturn(mStatusOverlayHoverListener)
-        whenever(
-                mStatusOverlayHoverListenerFactory.createDarkAwareListener(
-                    any(),
-                    eq(0),
-                    eq(0),
-                    eq(6),
-                    eq(6),
-                )
-            )
-            .thenReturn(mStatusOverlayHoverListener)
 
         view = createView(mContext)
         controller = createAndInitController(view)

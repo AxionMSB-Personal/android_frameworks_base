@@ -101,7 +101,7 @@ open class DefaultClockFaceLayout(val view: View) : ClockFaceLayout {
         override fun LockscreenScope<MovableElementContentScope>.LockscreenElement() {
             ClockView(
                 view,
-                Modifier.wrapContentSize(unbounded = true)
+                Modifier.wrapContentSize()
                     .then(contentScope.largeClockModifier())
                     .burnInAware(isClock = true)
                     .nonAuthUI(),
@@ -215,13 +215,17 @@ open class DefaultClockFaceLayout(val view: View) : ClockFaceLayout {
                 }
 
             constrainWidth(ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL, WRAP_CONTENT)
-            constrainHeight(ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL, WRAP_CONTENT)
+            constrainHeight(
+                ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                res.getDimensionPixelSize(clocksR.dimen.small_clock_height),
+            )
             connect(
                 ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
                 START,
                 PARENT_ID,
                 START,
-                0,
+                res.getDimensionPixelSize(clocksR.dimen.clock_padding_start) +
+                    clockPreviewConfig.statusViewMarginHorizontal,
             )
 
             val smallClockTopMargin = clockPreviewConfig.getSmallClockTopPadding()

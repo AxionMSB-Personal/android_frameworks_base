@@ -51,20 +51,25 @@ import com.android.systemui.biometrics.ui.view.UdfpsTouchOverlay
 import com.android.systemui.biometrics.ui.viewmodel.DefaultUdfpsTouchOverlayViewModel
 import com.android.systemui.biometrics.ui.viewmodel.DeviceEntryUdfpsTouchOverlayViewModel
 import com.android.systemui.biometrics.ui.viewmodel.PromptUdfpsTouchOverlayViewModel
+import com.android.systemui.brightness.domain.interactor.BrightnessMirrorShowingInteractor
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardState
 import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.res.R
-import com.android.systemui.settings.brightness.domain.interactor.BrightnessMirrorShowingInteractor
+import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
+import com.android.systemui.scene.shared.flag.SceneContainerFlag
+import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.statusbar.policy.KeyguardStateController
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 private const val TAG = "UdfpsControllerOverlay"
 
@@ -95,13 +100,29 @@ constructor(
     private val powerInteractor: PowerInteractor,
     private val brightnessMirrorShowingInteractor: BrightnessMirrorShowingInteractor,
     @Application private val scope: CoroutineScope,
+    sceneInteractor: Lazy<SceneInteractor>,
 ) {
-    private val currentStateUpdatedToOffAodOrDozing: Flow<Unit> =
-        transitionInteractor.currentKeyguardState
-            .filter {
-                it == KeyguardState.OFF || it == KeyguardState.AOD || it == KeyguardState.DOZING
-            }
-            .map {} // map to Unit
+    private val currentStateUpdatedToOffAodDozingOrDreaming: Flow<Unit> =
+        merge(
+            transitionInteractor.currentKeyguardState
+                .filter {
+                    it == KeyguardState.OFF ||
+                        it == KeyguardState.AOD ||
+                        it == KeyguardState.DOZING ||
+                        it == KeyguardState.DREAMING
+                }
+                .map {}, // map to Unit
+            if (SceneContainerFlag.isEnabled) {
+                sceneInteractor
+                    .get()
+                    .currentScene
+                    .filter { it == Scenes.Dream }
+                    .map {} // map to Unit
+            } else {
+                emptyFlow()
+            },
+        )
+
     private var listenForCurrentKeyguardState: Job? = null
     private var addViewRunnable: Runnable? = null
     private var overlayTouchView: UdfpsTouchOverlay? = null
@@ -300,9 +321,7 @@ constructor(
     }
 
     private fun setHandleTouchesDisregardingUdfpsOverlayViewLifecycle(): Boolean {
-        return requestReason == REASON_AUTH_KEYGUARD &&
-            com.android.systemui.Flags.newDozingKeyguardStates() &&
-            overlayParams.sensorType == TYPE_UDFPS_ULTRASONIC
+        return overlayParams.sensorType == TYPE_UDFPS_ULTRASONIC
     }
 
     /** Show the overlay or return false and do nothing if it is already showing. */
@@ -312,14 +331,25 @@ constructor(
             overlayParams = params
             overlayAttachStateListener = attachListener
             sensorBounds = Rect(params.sensorBounds)
-            val isSetHandleTouchesOutsideOfUdfpsViewLifecycle =
-                setHandleTouchesDisregardingUdfpsOverlayViewLifecycle()
-            if (isSetHandleTouchesOutsideOfUdfpsViewLifecycle) {
-                // doesn't use the overlayTouchView to handle the lifecycle of forwarding
+            var udfpsTouchForwarder: UdfpsOverlayInteractor? = udfpsOverlayInteractor
+            if (setHandleTouchesDisregardingUdfpsOverlayViewLifecycle()) {
+                // don't use the overlayTouchView to handle the lifecycle of forwarding
                 // shouldHandleTouches to the HAL
-                udfpsOverlayInteractor.updateSetHandleTouchesForKeyguard(
-                    deviceEntryUdfpsTouchOverlayViewModel.get()
-                )
+                udfpsTouchForwarder = null
+                when (requestReason) {
+                    REASON_AUTH_KEYGUARD ->
+                        udfpsOverlayInteractor.setTouchHandlingViewModel(
+                            deviceEntryUdfpsTouchOverlayViewModel.get()
+                        )
+                    REASON_AUTH_BP ->
+                        udfpsOverlayInteractor.setTouchHandlingViewModel(
+                            promptUdfpsTouchOverlayViewModel.get()
+                        )
+                    else ->
+                        udfpsOverlayInteractor.setTouchHandlingViewModel(
+                            defaultUdfpsTouchOverlayViewModel.get()
+                        )
+                }
             }
             try {
                 overlayTouchView =
@@ -340,24 +370,19 @@ constructor(
                                     UdfpsTouchOverlayBinder.bind(
                                         view = this,
                                         viewModel = deviceEntryUdfpsTouchOverlayViewModel.get(),
-                                        udfpsOverlayInteractor =
-                                            if (isSetHandleTouchesOutsideOfUdfpsViewLifecycle) {
-                                                null
-                                            } else {
-                                                udfpsOverlayInteractor
-                                            },
+                                        udfpsOverlayInteractor = udfpsTouchForwarder,
                                     )
                                 REASON_AUTH_BP ->
                                     UdfpsTouchOverlayBinder.bind(
                                         view = this,
                                         viewModel = promptUdfpsTouchOverlayViewModel.get(),
-                                        udfpsOverlayInteractor = udfpsOverlayInteractor,
+                                        udfpsOverlayInteractor = udfpsTouchForwarder,
                                     )
                                 else ->
                                     UdfpsTouchOverlayBinder.bind(
                                         view = this,
                                         viewModel = defaultUdfpsTouchOverlayViewModel.get(),
-                                        udfpsOverlayInteractor = udfpsOverlayInteractor,
+                                        udfpsOverlayInteractor = udfpsTouchForwarder,
                                     )
                             }
                             sensorRect = sensorBounds
@@ -435,7 +460,9 @@ constructor(
         } else {
             listenForCurrentKeyguardState?.cancel()
             listenForCurrentKeyguardState =
-                scope.launch { currentStateUpdatedToOffAodOrDozing.collect { addViewIfPending() } }
+                scope.launch {
+                    currentStateUpdatedToOffAodDozingOrDreaming.collect { addViewIfPending() }
+                }
         }
     }
 
@@ -449,8 +476,8 @@ constructor(
 
     fun updateOverlayParams(updatedOverlayParams: UdfpsOverlayParams) {
         overlayParams = updatedOverlayParams
-        sensorBounds = updatedOverlayParams.sensorBounds
-        overlayTouchView?.sensorRect = updatedOverlayParams.sensorBounds
+        sensorBounds = Rect(updatedOverlayParams.sensorBounds)
+        overlayTouchView?.sensorRect = sensorBounds
         getTouchOverlay()?.let {
             if (addViewRunnable == null) {
                 // Only updateViewLayout if there's no pending view to add to WM.
@@ -477,9 +504,11 @@ constructor(
                 unconfigureDisplay()
             }
         }
-        udfpsOverlayInteractor.stopSetHandleTouchesForKeyguard()
+        udfpsOverlayInteractor.stopHandlingTouches()
         udfpsDisplayModeProvider.disable(null)
-        udfpsHelper?.removeDimLayer()
+        if (wasShowing) {
+            udfpsHelper?.removeDimLayer()
+        }
         getTouchOverlay()?.apply {
             if (this.parent != null) {
                 if (Build.IS_DEBUGGABLE) {
@@ -548,7 +577,7 @@ constructor(
             }
 
         val rot = overlayParams.rotation
-        if (rot == Surface.ROTATION_90 || rot == Surface.ROTATION_270) {
+        if (rot != Surface.ROTATION_0) {
             if (!shouldRotate()) {
                 Log.v(
                     TAG,
@@ -590,8 +619,9 @@ constructor(
             return true
         }
 
-        // on the keyguard, make sure we don't rotate if we're going to sleep or not occluded
-        return !(keyguardUpdateMonitor.isGoingToSleep || !keyguardStateController.isOccluded)
+        // The keyguard can rotate too; keep its touch overlay aligned with the display.
+        // Avoid changing orientation during the transition to sleep.
+        return !keyguardUpdateMonitor.isGoingToSleep
     }
 }
 

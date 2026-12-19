@@ -102,52 +102,6 @@ constructor(
         }
     }
 
-    private var volumePanelOnLeft: Boolean = false
-
-    private val volumePanelOnLeftObserver =
-        object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                val onLeft =
-                    LineageSettings.Secure.getIntForUser(
-                        context.contentResolver,
-                        LineageSettings.Secure.VOLUME_PANEL_ON_LEFT,
-                        0,
-                        UserHandle.USER_CURRENT
-                    ) != 0
-
-                if (volumePanelOnLeft != onLeft) {
-                    volumePanelOnLeft = onLeft
-                    applyLayoutAndGravity()
-                }
-            }
-        }
-
-    private fun applyLayoutAndGravity() {
-        val win = window ?: return
-        val side = if (volumePanelOnLeft) Gravity.LEFT else Gravity.RIGHT
-        val dialogView = win.decorView
-
-        dialogView.layoutDirection =
-            if (volumePanelOnLeft)
-                View.LAYOUT_DIRECTION_RTL
-            else
-                View.LAYOUT_DIRECTION_LTR
-
-        if (isVolumeDialogVertical) {
-            win.setLayout(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            win.setGravity(side)
-        } else {
-            win.setLayout(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            win.setGravity(Gravity.TOP or side)
-        }
-    }
-
     init {
         with(window!!) {
             addFlags(

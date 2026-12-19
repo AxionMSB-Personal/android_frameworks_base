@@ -115,7 +115,7 @@ class ShadeTouchHandlerTest(flags: FlagsParameterization) : SysuiTestCase() {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_SCENE_CONTAINER, Flags.FLAG_RESTRICT_COMMUNAL_SHADE_TO_WHEN_IDLE)
+    @DisableFlags(Flags.FLAG_SCENE_CONTAINER)
     @EnableFlags(Flags.FLAG_COMMUNAL_HUB)
     fun testSwipeDown_communalEnabled_restrictToIdleOnCommunal_sentToCentralSurfaces() {
         kosmos.fakeFeatureFlagsClassic.set(COMMUNAL_SERVICE_ENABLED, true)
@@ -129,31 +129,6 @@ class ShadeTouchHandlerTest(flags: FlagsParameterization) : SysuiTestCase() {
     @Test
     @DisableFlags(Flags.FLAG_SCENE_CONTAINER)
     @EnableFlags(Flags.FLAG_COMMUNAL_HUB)
-    fun testSwipeDown_communalEnabled_idleOnCommunal_sentToCentralSurfaces() {
-        kosmos.communalSceneInteractor.snapToScene(CommunalScenes.Communal, "test")
-        kosmos.fakeFeatureFlagsClassic.set(COMMUNAL_SERVICE_ENABLED, true)
-
-        swipe(Direction.DOWN)
-
-        // Don't send motion events since we aren't idle on communal
-        verify(mCentralSurfaces, times(2)).handleExternalShadeWindowTouch(any())
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_SCENE_CONTAINER)
-    @EnableFlags(Flags.FLAG_COMMUNAL_HUB, Flags.FLAG_RESTRICT_COMMUNAL_SHADE_TO_WHEN_IDLE)
-    fun testSwipeDown_communalEnabled_restrictToIdleOnCommunal_sentToCentralSurfaces() {
-        kosmos.fakeFeatureFlagsClassic.set(COMMUNAL_SERVICE_ENABLED, true)
-
-        swipe(Direction.DOWN)
-
-        // Don't send motion events since we aren't idle on communal
-        verify(mCentralSurfaces, never()).handleExternalShadeWindowTouch(any())
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_SCENE_CONTAINER)
-    @EnableFlags(Flags.FLAG_COMMUNAL_HUB, Flags.FLAG_RESTRICT_COMMUNAL_SHADE_TO_WHEN_IDLE)
     fun testSwipeDown_communalEnabled_idleOnCommunal_sentToCentralSurfaces() {
         kosmos.communalSceneInteractor.snapToScene(CommunalScenes.Communal, "test")
         kosmos.fakeFeatureFlagsClassic.set(COMMUNAL_SERVICE_ENABLED, true)
@@ -356,10 +331,7 @@ class ShadeTouchHandlerTest(flags: FlagsParameterization) : SysuiTestCase() {
         @JvmStatic
         @Parameters(name = "{0}")
         fun getParams(): List<FlagsParameterization> {
-            return FlagsParameterization.allCombinationsOf(
-                    Flags.FLAG_RESTRICT_COMMUNAL_SHADE_TO_WHEN_IDLE
-                )
-                .andSceneContainer()
+            return FlagsParameterization.allCombinationsOf().andSceneContainer()
         }
     }
 }
