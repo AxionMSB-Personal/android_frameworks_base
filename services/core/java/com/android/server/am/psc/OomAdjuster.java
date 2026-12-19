@@ -433,6 +433,9 @@ public abstract class OomAdjuster {
         void onOomAdjustChanged(@OomAdjust int oldAdj, @OomAdjust int newAdj,
                 ProcessRecordInternal appInternal);
 
+        void onSchedulingGroupChanged(ProcessRecordInternal appInternal, int oldSchedGroup,
+                int curSchedGroup);
+
         /**
          * Notifies the client component to evaluate and apply process freeze state changes.
          *
@@ -2381,6 +2384,7 @@ public abstract class OomAdjuster {
                     processGroup = THREAD_GROUP_DEFAULT;
                     break;
             }
+            mCallback.onSchedulingGroupChanged(state, oldSchedGroup, curSchedGroup);
             setAppAndChildProcessGroup(state, processGroup);
             try {
                 final int renderThreadTid = state.getRenderThreadTid();

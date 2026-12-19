@@ -4597,14 +4597,13 @@ public final class ProcessList extends ProcessListInternal
 
     private static boolean axIsFreezeExempt(ProcessRecord r) {
         return r.isPersistent()
-                || r.isHomeProcess()
-                || r.isPreviousProcess()
-                || r.hasVisibleActivities()
+                || r.getWindowProcessController().isHomeProcess()
+                || r.getWindowProcessController().isPreviousProcess()
+                || r.getHasVisibleActivities()
                 || r.getHasTopUi()
                 || r.getHasOverlayUi()
                 || r.getScheduleLikeTopApp()
                 || r.getCurrentSchedulingGroup() >= SCHED_GROUP_TOP_APP
-                || r.shouldNotFreeze()
                 || r.isFrozen()
                 || r.isPendingFreeze()
                 || "com.android.systemui".equals(r.processName)

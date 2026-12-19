@@ -1638,6 +1638,10 @@ public class ActivityManagerService extends IActivityManager.Stub
 
     private final AnrWarningController mAnrWarningController = new AnrWarningController();
 
+    // uid indexed collection of lists of ANR warning callback.
+    @GuardedBy("mAnrWarningCallbacks")
+    private final SparseArray<List<IAnrWarningCallback>> mAnrWarningCallbacks = new SparseArray<>();
+
     /** Set to true after the system has finished booting. */
     volatile boolean mBooted = false;
 
@@ -21814,4 +21818,27 @@ public class ActivityManagerService extends IActivityManager.Stub
     public void performUserDexopt() {
         AxDexoptManagerImpl.getInstance().performUserDexopt();
     }
+    @Override
+    public void registerAnrWarningListener(IAnrWarningCallback callback) {
+        mAnrWarningController.registerAnrWarningListener(Binder.getCallingUid(), callback);
+    }
+
+    @Override
+    public void unregisterAnrWarningListener(IAnrWarningCallback callback) {
+        mAnrWarningController.unregisterAnrWarningListener(Binder.getCallingUid(), callback);
+    }
+
+    /** Notifies the app about a potential ANR. */
+    public void notifyAnrWarning(
+            int uid,
+            int anrId,
+            int anrType,
+            long consumedTimeMs,
+            long timeoutMs,
+            String description) {
+        UUID errorId = mTraceErrorLogger.getOrCreateErrorId(anrId);
+        mAnrWarningController.notifyAnrWarning(
+                uid, anrId, errorId, anrType, consumedTimeMs, timeoutMs, description);
+    }
+
 }

@@ -6013,7 +6013,7 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
             } else if (imeLayeringTarget.mAttrs.type == TYPE_APPLICATION_OVERLAY 
                     && imeLayeringTarget.mAttrs.getTitle() != null
                     && imeLayeringTarget.mAttrs.getTitle().toString().startsWith("FreeformWindow_")) {
-                mImeWindowsContainer.assignRelativeLayer(t, imeLayeringTarget.getSurfaceControl(), 1, forceUpdate);
+                mImeContainer.assignRelativeLayer(t, imeLayeringTarget.getSurfaceControl(), 1, forceUpdate);
                 return;
             }
         }

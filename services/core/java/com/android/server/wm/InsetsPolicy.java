@@ -732,7 +732,7 @@ class InsetsPolicy {
     @Nullable
     private InsetsControlTarget getNavControlTargetInner(@Nullable WindowState focusedWin,
             boolean fake) {
-        final WindowState imeWin = mDisplayContent.mInputMethodWindow;
+        final WindowState imeWin = mDisplayContent.getImeWindow();
         if (mPolicy.isAxPcModeEnabled()) {
             return mHidingPermanentControlTarget;
         }

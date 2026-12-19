@@ -2619,7 +2619,6 @@ public class CachedAppOptimizer {
                             .emit();
                 }
 
-                final UidRecord uidRec = proc.getUidRecord();
                 if (frozen && uidRec != null && uidRec.areAllProcessesFrozen()) {
                     uidRec.setFrozen(true);
                     postUidFrozenMessage(uidRec.getUid(), true);

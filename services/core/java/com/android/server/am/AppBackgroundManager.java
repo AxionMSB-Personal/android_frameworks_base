@@ -20,10 +20,10 @@ import static android.app.ActivityManagerInternal.OOM_ADJ_REASON_RESTRICTION_CHA
 
 import static com.android.server.am.CachedAppOptimizer.UNFREEZE_REASON_ACTIVITY;
 import static com.android.server.am.CachedAppOptimizer.UNFREEZE_REASON_RESTRICTION_CHANGE;
-import static com.android.server.am.ProcessList.CACHED_APP_MIN_ADJ;
-import static com.android.server.am.ProcessList.SCHED_GROUP_TOP_APP;
-import static com.android.server.am.ProcessList.SCHED_GROUP_TOP_APP_BOUND;
-import static com.android.server.am.ProcessList.SERVICE_ADJ;
+import static com.android.server.am.psc.Constants.CACHED_APP_MIN_ADJ;
+import static com.android.server.am.psc.Constants.SCHED_GROUP_TOP_APP;
+import static com.android.server.am.psc.Constants.SCHED_GROUP_TOP_APP_BOUND;
+import static com.android.server.am.psc.Constants.SERVICE_ADJ;
 
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
@@ -461,8 +461,8 @@ public final class AppBackgroundManager {
     private boolean isFreezableLSP(ProcessRecord app, boolean aggressivePolicy) {
         if (app == null || app.info == null || app.getPid() <= 0 || !app.isProcessRunning()
                 || app.isKilled() || app.isKilledByAm() || app.isPersistent()
-                || app.hasActiveInstrumentation() || app.shouldNotFreeze()
-                || app.hasVisibleActivities() || app.isInterestingToUserLocked()
+                || app.hasActiveInstrumentation()
+                || app.getHasVisibleActivities() || app.isInterestingToUserLocked()
                 || isTopAppGroup(app.getCurrentSchedulingGroup())
                 || isExemptApplication(app.info)) {
             return false;
