@@ -938,7 +938,7 @@ public abstract class ProcessRecordInternal {
 
     /** Sets the current OOM adjustment for this process, and notifies the observer. */
     @GuardedBy({"mServiceLock", "mProcLock"})
-    void setCurAdj(@OomAdjust int curAdj) {
+    public void setCurAdj(@OomAdjust int curAdj) {
         mCurAdj = curAdj;
         mObserver.onCurAdjChanged(mCurAdj);
     }
@@ -1362,7 +1362,7 @@ public abstract class ProcessRecordInternal {
      * Also traces the OOM adjustment type if tracing is enabled.
      */
     @GuardedBy("mServiceLock")
-    void setAdjType(String adjType) {
+    public void setAdjType(String adjType) {
         if (TRACE_OOM_ADJ) {
             Trace.asyncTraceForTrackEnd(Trace.TRACE_TAG_ACTIVITY_MANAGER, getTrackName(), 0);
             Trace.asyncTraceForTrackBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, getTrackName(),

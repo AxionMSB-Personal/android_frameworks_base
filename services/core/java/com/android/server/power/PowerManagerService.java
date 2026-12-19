@@ -8233,6 +8233,16 @@ public final class PowerManagerService extends SystemService
     @VisibleForTesting
     final class LocalService extends PowerManagerInternal {
         @Override
+        public void setNodeCeiling(String nodePath, long maxCeiling, long minFloor) {
+            setNodeCeilingInternal(nodePath, maxCeiling, minFloor);
+        }
+
+        @Override
+        public void clearNodeCeiling(String nodePath) {
+            clearNodeCeilingInternal(nodePath);
+        }
+
+        @Override
         public void setButtonBrightnessOverrideFromWindowManager(float screenBrightness) {
             mContext.enforceCallingOrSelfPermission(android.Manifest.permission.DEVICE_POWER, null);
 
