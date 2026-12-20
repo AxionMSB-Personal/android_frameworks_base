@@ -306,8 +306,8 @@ class MobileIconInteractorKairosImpl(
 
     /** Whether or not to show the error state of [SignalDrawable] for cellular connections */
     private val showExclamationMarkForCellular: State<Boolean> =
-        combine(defaultSubscriptionHasDataEnabled, isDefaultConnectionFailed, isInService) {
-            isDefaultDataEnabled,
+        combine(
+            defaultSubscriptionHasDataEnabled,
             isDefaultConnectionFailed,
             isInService,
             dataDisabledIndicatorEnabled,

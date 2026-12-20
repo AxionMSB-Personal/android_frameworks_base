@@ -19,7 +19,6 @@ package com.android.systemui.statusbar.notification.row
 import android.view.Display
 import com.android.app.displaylib.PerDisplayRepository
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent
-import com.android.systemui.statusbar.data.repository.StatusBarModeRepositoryStore
 import android.os.SystemProperties
 import javax.inject.Inject
 

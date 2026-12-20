@@ -154,31 +154,42 @@ constructor(
         }
 
     private val mobileIconFlow: Flow<InternetTileModel> =
-        mobileIconsInteractor.activeDataIconInteractor.flatMapLatest {
-            if (it == null) {
-                notConnectedFlow
-            } else {
-                combine(it.networkName, it.signalLevelIcon, mobileDataContentName) {
-                    networkNameModel,
-                    signalIcon,
-                    dataContentDescription ->
-                    when (signalIcon) {
-                        is SignalIconModel.CellularTypeIconModel -> {
-                            val secondary =
-                                mobileDataContentConcat(
-                                    networkNameModel.name,
-                                    dataContentDescription,
+        combine(
+            mobileIconsInteractor.activeDataIconInteractor.flatMapLatest {
+                if (it == null) {
+                    notConnectedFlow
+                } else {
+                    combine(it.networkName, it.signalLevelIcon, mobileDataContentName) {
+                        networkNameModel,
+                        signalIcon,
+                        dataContentDescription ->
+                        when (signalIcon) {
+                            is SignalIconModel.CellularTypeIconModel -> {
+                                val secondary =
+                                    mobileDataContentConcat(
+                                        networkNameModel.name,
+                                        dataContentDescription,
+                                    )
+                                InternetTileModel.Active(
+                                    secondaryTitle = secondary,
+                                    icon = SignalIcon(signalIcon.toSignalDrawableState()),
+                                    stateDescription =
+                                        ContentDescription.Loaded(secondary.toString()),
+                                    contentDescription =
+                                        ContentDescription.Loaded(internetLabel),
                                 )
                             }
                             is SignalIconModel.Satellite -> {
                                 val secondary =
-                                    signalIcon.icon.contentDescription
-                                        .loadContentDescription(context)
+                                    signalIcon.icon.contentDescription.loadContentDescription(
+                                        context
+                                    )
                                 InternetTileModel.Active(
                                     secondaryTitle = secondary,
                                     iconId = signalIcon.icon.resId,
                                     stateDescription = ContentDescription.Loaded(secondary),
-                                    contentDescription = ContentDescription.Loaded(internetLabel),
+                                    contentDescription =
+                                        ContentDescription.Loaded(internetLabel),
                                 )
                             }
                         }

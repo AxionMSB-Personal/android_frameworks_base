@@ -135,18 +135,11 @@ constructor(
             initialValue = null,
         )
 
-    override val roaming: Boolean by
-        builder.hydratedComposeStateOf(
-            name = "roaming",
-            source = iconList.flatMap { icons -> icons.firstOrNull()?.roaming ?: stateOf(false) },
-            initialValue = false,
-        )
-
     override val isRoamingVisible: Boolean by
-        hydratedComposeStateOf(
+        builder.hydratedComposeStateOf(
             name = "isRoamingVisible",
-            source = iconList.flatMap { icons -> 
-                icons.firstOrNull()?.isRoamingVisible ?: stateOf(false) 
+            source = iconList.flatMap { icons ->
+                icons.firstOrNull()?.isRoamingVisible ?: stateOf(false)
             },
             initialValue = false,
         )

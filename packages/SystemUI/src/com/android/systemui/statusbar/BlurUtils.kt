@@ -159,9 +159,7 @@ constructor(
             SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(viewRootImpl.surfaceControl)
         if (shouldBlur(radius)) {
             builder.withBackgroundBlurRadius(radius)
-            if (shouldScaleWithTransaction()) {
-                builder.withBackgroundBlurScale(scale)
-            }
+            builder.withBackgroundBlurScale(scale)
             if (radius != 0) {
                 if (lastAppliedBlur == 0) {
                     Trace.instantForTrack(TRACE_TAG_APP, TRACK_NAME, "notifyRendererForGpuLoadUp")

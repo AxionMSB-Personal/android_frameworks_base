@@ -140,14 +140,6 @@ constructor(
         )
     }
 
-    private fun <T> flaggedCallbackFlow(block: suspend ProducerScope<T>.() -> Unit): Flow<T> {
-        if (Flags.statusBarBatteryNoConflation()) {
-            return callbackFlow(block)
-        } else {
-            return conflatedCallbackFlow(block)
-        }
-    }
-
     private val batteryState: StateFlow<BatteryCallbackState> =
         // Never use conflatedCallbackFlow here because that could cause us to drop events.
         // See b/433239990.

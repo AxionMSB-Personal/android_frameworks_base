@@ -17,7 +17,6 @@
 package com.android.systemui.statusbar.connectivity
 
 import android.os.UserManager
-import com.android.systemui.CoreStartable
 import com.android.systemui.bluetooth.qsdialog.dagger.AudioSharingModule
 import com.android.systemui.qs.QsEventLogger
 import com.android.systemui.qs.pipeline.shared.TileSpec

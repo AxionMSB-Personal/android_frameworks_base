@@ -43,6 +43,7 @@ import com.android.systemui.statusbar.notification.collection.BundleSpec
 import com.android.systemui.statusbar.notification.collection.GroupEntry
 import com.android.systemui.statusbar.notification.collection.ListEntry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
+import com.android.systemui.statusbar.notification.collection.NotifSectioner
 import com.android.systemui.statusbar.notification.collection.NotificationEntry
 import com.android.systemui.statusbar.notification.collection.PipelineEntry
 import com.android.systemui.statusbar.notification.collection.coordinator.dagger.CoordinatorScope
@@ -82,13 +83,23 @@ constructor(
     @Background private val backgroundExecutor: Executor,
     private val userTracker: UserTracker,
     private val broadcastDispatcher: BroadcastDispatcher,
+    private val essentialProvider: EssentialProvider,
+    private val headsUpManager: HeadsUpManager,
 ) : Coordinator {
+
+    val essentialSectioner =
+        object : NotifSectioner("Essential", BUCKET_ESSENTIAL) {
+            override fun isInSection(entry: PipelineEntry): Boolean {
+                return entry is BundleEntry && entry.key == BundleSpec.ESSENTIAL.key
+            }
+        }
 
     val bundler =
         object : NotifBundler("NotifBundler") {
             // Use list instead of set to keep fixed order
             override val bundleSpecs: MutableList<BundleSpec> =
                 mutableListOf(
+                    BundleSpec.ESSENTIAL,
                     BundleSpec.NEWS,
                     BundleSpec.SOCIAL_MEDIA,
                     BundleSpec.PROMOTIONS,

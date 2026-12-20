@@ -38,4 +38,26 @@
     <string name="screenshot_delete_description">刪除螢幕截圖</string>
     <string name="screenrecord_lowquality_summary">減少檔案大小</string>
     <string name="screenrecord_hevc_switch_label">HEVC 編碼</string>
+    <string name="global_action_restart_more">重新啟動\u2026</string>
+    <string name="global_action_restart_system">系統</string>
+    <string name="global_action_restart_recovery">Recovery 模式</string>
+    <string name="global_action_restart_bootloader">Bootloader 模式</string>
+    <string name="global_action_restart_download">下載</string>
+    <string name="global_action_restart_fastboot">Fastbootd 模式</string>
+    <string name="global_action_restart_progress">正在重新啟動\u2026</string>
+    <string name="global_action_restart_recovery_progress">正在重新啟動至 Recovery 模式\u2026</string>
+    <string name="global_action_restart_bootloader_progress">正在重新啟動至 Bootloader 模式\u2026</string>
+    <string name="global_action_restart_download_progress">正在重新啟動至 Download 模式\u2026</string>
+    <string name="global_action_restart_fastboot_progress">正在重新啟動至 Fastbootd 模式\u2026</string>
+    <string name="global_action_current_user">目前</string>
+    <string name="global_action_users">使用者</string>
+    <string name="clock">時鐘</string>
+    <string name="status_bar_icons_title">狀態列圖示</string>
+    <string name="quick_settings_aod_label">AOD</string>
+    <string name="quick_settings_aod_off_powersave_label">AOD 關閉\n省電模式</string>
+    <string name="quick_settings_powershare_label">Wireless PowerShare</string>
+    <string name="quick_settings_powershare_enabled_label">已啟用 Wireless PowerShare</string>
+    <string name="quick_settings_reading_mode">閱讀模式</string>
+    <string name="accessibility_quick_settings_reading_mode_on">閱讀模式開啟。</string>
+    <string name="accessibility_quick_settings_reading_mode_off">閱讀模式關閉。</string>
 </resources>

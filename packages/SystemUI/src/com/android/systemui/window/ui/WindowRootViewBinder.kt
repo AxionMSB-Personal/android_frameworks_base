@@ -69,35 +69,8 @@ object WindowRootViewBinder {
                     launchTraced("WindowBlur") {
                         combine(viewModel.blurRadius, viewModel.blurScale, ::Pair)
                             .filter { it.first >= 0 }
-                            .collect { (blurRadius, blurScale, isOpaque) ->
-                                val newBlurRadius = blurRadius.toInt()
-                                val newBlurScale = blurScale
-                                // Expectation is that we schedule only one frame callback per frame
-                                if (wasUpdateScheduledForThisFrame) {
-                                    // Update this value so that the frame callback picks up this
-                                    // value when it runs
-                                    if (
-                                        lastScheduledBlurRadius != newBlurRadius ||
-                                            lastScheduledBlurScale != newBlurScale
-                                    ) {
-                                        Log.v(TAG, "Multiple blur values emitted in the same frame")
-                                    }
-                                    lastScheduledBlurRadius = newBlurRadius
-                                    lastScheduledBlurScale = newBlurScale
-                                    lastScheduleSurfaceOpaqueness = isOpaque
-                                    return@collect
-                                }
-                                TrackTracer.instantForGroup(
-                                    "windowBlur",
-                                    "preparedBlurRadius",
-                                    blurRadius,
-                                )
-                                lastScheduledBlurRadius = newBlurRadius
-                                lastScheduledBlurScale = newBlurScale
-                                lastScheduleSurfaceOpaqueness = isOpaque
-                                wasUpdateScheduledForThisFrame = true
-                                blurUtils.prepareBlur(lastScheduledBlurRadius)
-                                choreographer.postFrameCallback(newFrameCallback)
+                            .collect { (blurRadius, blurScale) ->
+                                blurChoreographer.applyBlur(BlurEffect(blurRadius, blurScale))
                             }
                     }
                     awaitCancellation()

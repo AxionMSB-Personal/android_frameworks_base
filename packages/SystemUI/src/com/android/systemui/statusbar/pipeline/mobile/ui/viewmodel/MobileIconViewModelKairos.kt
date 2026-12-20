@@ -188,7 +188,6 @@ private class CarrierBasedSatelliteViewModelKairosImpl(
     /** These fields are not used for satellite icons currently */
     override val roaming: KairosState<Boolean> = stateOf(false)
     override val isRoamingVisible: KairosState<Boolean> = stateOf(false)
-    override val networkTypeIcon: KairosState<Icon.Resource?> = stateOf(null)
     override val networkTypeBackground: KairosState<Icon.Resource?> = stateOf(null)
     override val activityInVisible: KairosState<Boolean> = stateOf(false)
     override val activityOutVisible: KairosState<Boolean> = stateOf(false)

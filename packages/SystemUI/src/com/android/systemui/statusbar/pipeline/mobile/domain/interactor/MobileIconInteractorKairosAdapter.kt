@@ -130,11 +130,10 @@ fun BuildScope.MobileIconInteractorKairosAdapter(
                         }
                 ),
             isRoamingForceHidden =
-                isRoamingForceHidden.toColdConflatedFlow(
-                    kairosNetwork,
+                isRoamingForceHidden.toStateFlow(
                     nameTag {
                         "MobileIconInteractorKairosAdapter(subId=$subscriptionId).isRoamingForceHidden"
-                    },
+                    }
                 ),
             isAllowedDuringAirplaneMode =
                 isAllowedDuringAirplaneMode.toStateFlow(
@@ -168,6 +167,7 @@ private class MobileIconInteractorKairosAdapter(
     override val carrierName: StateFlow<String>,
     override val isSingleCarrier: StateFlow<Boolean>,
     override val isRoaming: StateFlow<Boolean>,
+    override val isRoamingForceHidden: StateFlow<Boolean>,
     override val isForceHidden: StateFlow<Boolean>,
     override val isAllowedDuringAirplaneMode: StateFlow<Boolean>,
     override val carrierNetworkChangeActive: StateFlow<Boolean>,

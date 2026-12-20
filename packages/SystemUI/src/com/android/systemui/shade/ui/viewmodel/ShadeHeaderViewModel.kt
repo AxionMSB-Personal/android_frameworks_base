@@ -89,18 +89,17 @@ constructor(
     private val dualShadeEducationInteractor: DualShadeEducationInteractor,
     desktopInteractor: DesktopInteractor,
     @ShadeDisplayAware systemBarUtilsState: SystemBarUtilsState,
+    private val configurationController: ConfigurationController,
     @Assisted private val ignoreTestHarness: Boolean,
 ) : HydratedActivatable() {
 
     val configChangeToken: Int by
-        hydrator.hydratedStateOf(
-            initialValue = 0,
-            source =
-                merge(
-                    configurationController.onThemeChanged,
-                    configurationController.onDensityOrFontScaleChanged,
-                ).scan(0) { count, _ -> count + 1 },
-        )
+        merge(
+                configurationController.onThemeChanged,
+                configurationController.onDensityOrFontScaleChanged,
+            )
+            .scan(0) { count, _ -> count + 1 }
+            .hydratedStateOf(initialValue = 0)
 
     val isShadeAreaDark: IsAreaDark by
         shadeDarkIconInteractor.isShadeAreaDark.hydratedStateOf(initialValue = IsAreaDark { true })

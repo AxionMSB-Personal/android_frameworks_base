@@ -171,38 +171,17 @@ constructor(
             )
             .hydratedStateOf(initialValue = null)
 
-    override val roaming: Boolean by
-        _isIconVisible
-            .flatMapLatest { isVisible ->
-                if (isVisible) {
-                        iconViewModelFlow.flatMapLatest { viewModels ->
-                            viewModels.firstOrNull()?.roaming ?: flowOf(false)
-                        }
-                    } else {
-                        flowOf(false)
-                    }
-                    .logDiffsForTable(
-                        tableLogBuffer = tableLogger,
-                        columnName = COL_ROAMING,
-                        initialValue = false,
-                    )
-            }
-            .hydratedStateOf(initialValue = false)
-
     override val isRoamingVisible: Boolean by
-        hydrator.hydratedStateOf(
-            traceName = "isRoamingVisible",
-            source =
-                iconViewModelFlow.flatMapLatest { viewModels ->
-                    viewModels.firstOrNull()?.isRoamingVisible ?: flowOf(false)
-                }
-                .logDiffsForTable(
-                    tableLogBuffer = tableLogger,
-                    columnName = COL_ROAMING_VISIBLE,
-                    initialValue = false,
-                ),
-            initialValue = false,
-        )
+        iconViewModelFlow
+            .flatMapLatest { viewModels ->
+                viewModels.firstOrNull()?.isRoamingVisible ?: flowOf(false)
+            }
+            .logDiffsForTable(
+                tableLogBuffer = tableLogger,
+                columnName = COL_ROAMING_VISIBLE,
+                initialValue = false,
+            )
+            .hydratedStateOf(initialValue = false)
 
     override val isIconVisible: Boolean by
         _isIconVisible

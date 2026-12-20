@@ -184,7 +184,7 @@ constructor(
             val existing = secureSettingsRepository.getInt(SHOW_4G_FOR_LTE, -1)
             if (existing == -1) {
                 val config = mobileConnectionsRepo.defaultDataSubRatConfig.value
-                val carrierUses4g = config.show4gForLte || config.show4glteForLte
+                val carrierUses4g = config?.show4gForLte == true || config?.show4glteForLte == true
                 secureSettingsRepository.setBoolean(SHOW_4G_FOR_LTE, carrierUses4g)
             }
         }

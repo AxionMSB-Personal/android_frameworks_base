@@ -427,7 +427,7 @@ constructor(
                     return
                 }
 
-                if (biometricUnlockController.mode != MODE_WAKE_AND_UNLOCK) {
+                if (biometricUnlockController.mode != MODE_WAKE_AND_DISMISS) {
                     return
                 }
 

@@ -299,6 +299,45 @@ constructor(
             .map { shadeMode -> shadeMode is ShadeMode.Split }
             .distinctUntilChanged()
 
+    data class SidePaddingConfig(
+        /** The base side paddings without aligning to the QQS tiles. */
+        val basePadding: Int,
+
+        /**
+         * Controls whether the notification panel should inset its left and right paddings to
+         * visually align with the second tile from each edge in the QQS above notifications.
+         *
+         * Currently only effective for SingleShade since that's the only place QQS tiles are shown
+         * above notifications.
+         */
+        val alignToInnerQqsTiles: Boolean,
+    )
+
+    val sidePaddingConfig: Flow<SidePaddingConfig> =
+        combine(shadeModeInteractor.shadeMode, configurationInteractor.onAnyConfigurationChange) {
+                shadeMode,
+                _ ->
+                with(context.resources) {
+                    val orientation = configuration.orientation
+                    val baseSidePaddings =
+                        getDimensionPixelSize(
+                            when (shadeMode) {
+                                ShadeMode.Single -> R.dimen.notification_side_paddings_single
+                                ShadeMode.Dual -> R.dimen.notification_side_paddings_dual
+                                ShadeMode.Split -> R.dimen.notification_side_paddings_split
+                            }
+                        )
+                    SidePaddingConfig(
+                        basePadding = baseSidePaddings,
+                        alignToInnerQqsTiles =
+                            shadeMode is ShadeMode.Single &&
+                                orientation == Configuration.ORIENTATION_LANDSCAPE,
+                    )
+                }
+            }
+            .distinctUntilChanged()
+            .dumpWhileCollecting("sidePaddingsConfig")
+
     /** Blur radius to be applied to Notifications. */
     fun blurRadius(maxBlurRadius: Flow<Int>) =
         combine(blurFraction, maxBlurRadius) { fraction, maxRadius -> fraction * maxRadius }
