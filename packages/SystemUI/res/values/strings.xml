@@ -1137,9 +1137,6 @@
     <string name="quick_settings_wifi_label">Wi-Fi</string>
     <!-- QuickSettings: Internet [CHAR LIMIT=NONE] -->
     <string name="quick_settings_internet_label">Internet</string>
-    <string name="quick_settings_5g_label">5G</string>
-    <string name="quick_settings_5g_editor_label">FiveG</string>
-    <string name="quick_settings_data_switch_label">Data switch</string>
     <!-- QuickSettings: networks available [CHAR LIMIT=NONE] -->
     <string name="quick_settings_networks_available">Networks available</string>
     <!-- QuickSettings: networks unavailable [CHAR LIMIT=NONE] -->
@@ -2243,8 +2240,7 @@
     <string name="volume_panel_spatial_audio_tracking">Head Tracking</string>
 
     <string name="volume_ringer_change">Tap to change ringer mode</string>
-    <string name="volume_ringer_mode">Ringer mode</string>
-    <string name="quick_settings_media_volume_label">Media volume</string>
+    <string name="volume_ringer_mode">ringer mode</string>
     <string name="volume_ringer_drawer_closed_content_description"><xliff:g id="volume ringer status" example="Ring">%1$s</xliff:g>, tap to change ringer mode </string>
 
     <!-- Hint for accessibility. For example: double tap to mute [CHAR_LIMIT=NONE] -->
@@ -2308,12 +2304,6 @@
 
     <!-- Name of the alarm status bar icon. -->
     <string name="status_bar_alarm">Alarm</string>
-
-    <!-- Title for the data disabled indicator toggle in status bar tuner. -->
-    <string name="status_bar_data_disabled_indicator">Data disabled indicator</string>
-
-    <!-- Title for the 4G/LTE icon toggle in status bar tuner. -->
-    <string name="status_bar_show_4g_for_lte">Show 4G instead of LTE</string>
 
     <!-- Format string for the content description of the icon that indicates that a Mode is on.
        For example, if the mode name is Bedtime, this will be "Bedtime is on". This content
@@ -3157,9 +3147,9 @@
 
     <!-- SysUI Tuner: Options for how battery is displayed [CHAR LIMIT=NONE] -->
     <string-array name="battery_options">
-        <item>Hidden</item>
-        <item>Inside the icon</item>
-        <item>Next to the icon</item>
+        <item>Always show percentage</item>
+        <item>Show percentage when charging (default)</item>
+        <item>Don\'t show this icon</item>
     </string-array>
 
     <!-- SysUI Tuner: Switch for showing low-priority notification icons in status bar [CHAR LIMIT=NONE] -->
@@ -4956,7 +4946,128 @@
     <!-- Description for the Ambient Cue accessibility action label for expanding. [CHAR LIMIT=NONE] -->
     <string name="ambient_cue_expand_action">expand</string>
 
-    <!-- AxDynamicBar strings [CHAR LIMIT=NONE] -->
+    <!-- Location button text -->
+    <string name="location_button_text_precise_location">Precise location</string>
+    <string name="location_button_text_use_precise_location">Use precise location</string>
+    <string name="location_button_text_share_precise_location">Share precise location</string>
+    <string name="location_button_text_near_my_precise_location">Near my precise location</string>
+    <string name="location_button_text_near_your_precise_location">Near your precise location</string>
+
+    <!-- Privacy chip "in use" string, where the parameter is the sensor name (e.g. "Camera in use") [CHAR LIMIT=NONE] -->
+    <string name="privacy_chip_use_string"><xliff:g example="Camera" id="sensor">%1$s</xliff:g> in use</string>
+    <!-- Privacy chip "in use" string, where the first parameter is the sensor name and the second is the app name (e.g. "Camera in use by Camera") [CHAR LIMIT=NONE] -->
+    <string name="privacy_chip_use_string_with_app"><xliff:g example="Camera" id="sensor">%1$s</xliff:g> in use by <xliff:g example="Camera" id="app">%2$s</xliff:g></string>
+    <!-- Text to show in the privacy chip when both camera and mic are used. [CHAR LIMIT=NONE] -->
+    <string name="privacy_chip_camera_and_mic_text">Camera and mic</string>
+    <!-- Title of the AV controls panel. [CHAR LIMIT=NONE] -->
+    <string name="av_panel_title">Privacy</string>
+    <!-- Header of the sensor activity drill in page. [CHAR LIMIT=NONE] -->
+    <string name="sensor_activity_header">See apps that are actively or recently using these permissions.</string>
+    <!-- Button text to see all sensor access. [CHAR LIMIT=NONE] -->
+    <string name="sensor_activity_see_all_access_button">See all access</string>
+    <!-- Label for camera sensor. [CHAR LIMIT=NONE] -->
+    <string name="sensor_activity_camera_label">Camera</string>
+    <!-- Label for microphone sensor. [CHAR LIMIT=NONE] -->
+    <string name="sensor_activity_microphone_label">Microphone</string>
+    <!-- Button text to manage app access. [CHAR LIMIT=NONE] -->
+    <string name="sensor_activity_manage_access_button">Manage access</string>
+    <!-- Button text to close the app. [CHAR LIMIT=NONE] -->
+    <string name="sensor_activity_close_app_button">Close app</string>
+    <!-- Content description for the back button in the sensor activity drill in page. [CHAR LIMIT=NONE] -->
+    <string name="sensor_activity_back_button_cd">Back</string>
+
+    <!-- Suffix for the app name when multiple apps are using a sensor. [CHAR LIMIT=NONE] -->
+    <string name="privacy_chip_apps_using_sensor_suffix">+<xliff:g id="count">%1$d</xliff:g> more</string>
+    <!-- Text to show in the privacy chip when camera is in use. [CHAR LIMIT=NONE] -->
+    <string name="privacy_chip_camera_in_use">Camera in use</string>
+    <!-- Text to show in the privacy chip when mic is in use. [CHAR LIMIT=NONE] -->
+    <string name="privacy_chip_mic_in_use">Mic in use</string>
+    <!-- Text to show in the privacy chip when both camera and mic are in use. [CHAR LIMIT=NONE] -->
+    <string name="privacy_chip_camera_mic_in_use">Camera, mic in use</string>
+
+    <!-- Title for the face retouch quick setting button [CHAR LIMIT=NONE] -->
+    <string name="av_camera_portrait_touch_up">Portrait touch-up</string>
+    <!-- Label for the microphone toggle [CHAR LIMIT=NONE] -->
+    <string name="av_mic_label">Microphone</string>
+    <!-- Label for the camera toggle [CHAR LIMIT=NONE] -->
+    <string name="av_camera_label">Camera</string>
+    <!-- Title for background blur drill in page [CHAR LIMIT=20] -->
+    <string name="av_camera_blur_drill_in_title">Background blur</string>
+    <!-- Title for background blur off [CHAR LIMIT=NONE] -->
+    <string name="av_camera_blur_off">Off</string>
+    <!-- Title for background blur light [CHAR LIMIT=NONE] -->
+    <string name="av_camera_blur_light">Light blur</string>
+    <!-- Title for background blur full [CHAR LIMIT=NONE] -->
+    <string name="av_camera_blur_full">Heavy blur</string>
+    <!-- Title for portrait relight button [CHAR LIMIT=NONE] -->
+    <string name="av_camera_improve_lighting">Improve lighting</string>
+    <!-- Title for portrait retouch button [CHAR LIMIT=NONE] -->
+    <string name="av_camera_face_retouch">Portrait touch-up</string>
+    <!-- Title for camera framing button [CHAR LIMIT=NONE] -->
+    <string name="av_camera_framing">Camera framing</string>
+    <!-- Title for studio mic button [CHAR LIMIT=NONE] -->
+    <string name="av_studio_mic">Studio mic</string>
+    <!-- Title for studio look button [CHAR LIMIT=NONE] -->
+    <string name="av_studio_look">Studio look</string>
+    <!-- Subtitle for studio look button showing number of active effects [CHAR LIMIT=NONE] -->
+    <string name="av_studio_look_effects">%d effects</string>
+    <!-- Title for blur button [CHAR LIMIT=NONE] -->
+    <string name="av_blur">Blur</string>
+    <!-- Title for live captions button [CHAR LIMIT=NONE] -->
+    <string name="av_live_captions">Live captions</string>
+    <!-- Content description for return action -->
+    <string name="av_drill_in_return_to_main">Back</string>
+
+    <!-- Notification title for hearing device battery [CHAR LIMIT=NONE] -->
+    <string name="accessibility_hearing_device_battery_level">Battery %s</string>
+    <!-- Notification message for hearing device battery left and right sides [CHAR LIMIT=NONE] -->
+    <string name="accessibility_hearing_device_left_right_battery_level">"L battery %1$s    R battery %2$s"</string>
+    <!-- Notification message for hearing device battery left side [CHAR LIMIT=NONE] -->
+    <string name="accessibility_hearing_device_left_battery_level">L battery %1$s</string>
+    <!-- Notification message for hearing device battery right side [CHAR LIMIT=NONE] -->
+    <string name="accessibility_hearing_device_right_battery_level">R battery %1$s</string>
+    <!-- Notification channel name for hearing device status [CHAR LIMIT=NONE] -->
+    <string name="accessibility_hearing_device_notification_channel_name">Hearing Device Status</string>
+
+    <!-- Label for the 'Edit' action in the more options menu. Tapping this takes you to the edit accessibility shortcuts page. [CHAR LIMIT=NONE] -->
+    <string name="more_options_edit">Edit</string>
+    <!-- Label for the 'Move' action in the more options menu. This action allows the user to change the position of the floating menu. [CHAR LIMIT=NONE] -->
+    <string name="more_options_move">Move</string>
+    <!-- Label for the action to remove all items from the floating menu, found in the more options menu. [CHAR LIMIT=NONE] -->
+    <string name="more_options_remove_all">Remove all</string>
+    <!-- Label for the 'More options' button in the floating menu, which opens a pop up window with more actions. [CHAR LIMIT=NONE] -->
+    <string name="floating_menu_more_options_label">More options</string>
+
+    <!-- Dream contextual setup -->
+    <!-- Title for the dream contextual setup bottom sheet. [CHAR LIMIT=NONE] -->
+    <string name="dream_setup_title">Set up screen saver</string>
+    <!-- Label for the "Not now" button in the dream contextual setup bottom sheet. [CHAR LIMIT=20] -->
+    <string name="dream_setup_button_not_now">Not now</string>
+    <!-- Label for the "Set up" button in the dream contextual setup bottom sheet. [CHAR LIMIT=20] -->
+    <string name="dream_setup_button_setup">Set up</string>
+
+    <!-- Android Context Engine Usecases -->
+    <!-- Label for the settings button on data attribution dialog. [CHAR LIMIT=30] -->
+    <string name="ace_attribution_dialog_settings_label">Settings</string>
+    <!-- Label for the title of the data attribution dialog. [CHAR LIMIT=50] -->
+    <string name="ace_attribution_dialog_title">Magic Cue Suggestions</string>
+    <!-- Label for the attribution description shown prior to the Attributions. [CHAR_LIMIT=50] -->
+    <string name="ace_attribution_dialog_description">Items considered in this suggestion</string>
+    <!-- Accessibility label for the attribution header icon. [CHAR_LIMIT=NONE] -->
+    <string name="ace_attribution_header_icon_accessibility_description">Android Device Intelligence icon</string>
+    <!-- Accessibility label for the settings button on attribution dialog. [CHAR_LIMIT=NONE] -->
+    <string name="ace_attribution_settings_button_accessibility_description">Settings button</string>
+    <!-- Accessibility label for the thumbs up button on attribution dialog. [CHAR_LIMIT=NONE] -->
+    <string name="ace_attribution_thumbs_up_button_accessibility_description">Thumbs up feedback button</string>
+    <!-- Accessibility label for the thumbs down button on attribution dialog. [CHAR_LIMIT=NONE] -->
+    <string name="ace_attribution_thumbs_down_button_accessibility_description">Thumbs down feedback button</string>
+
+    <string name="quick_settings_5g_label">5G</string>
+    <string name="quick_settings_5g_editor_label">FiveG</string>
+    <string name="quick_settings_data_switch_label">Data switch</string>
+    <string name="quick_settings_media_volume_label">Media volume</string>
+    <string name="status_bar_data_disabled_indicator">Data disabled indicator</string>
+    <string name="status_bar_show_4g_for_lte">Show 4G instead of LTE</string>
     <string name="ax_dynamic_bar_timer">Timer</string>
     <string name="ax_dynamic_bar_stopwatch">Stopwatch</string>
     <string name="ax_dynamic_bar_alarm">Alarm</string>
