@@ -16,8 +16,10 @@
 
 package com.android.systemui.qs.tiles.impl.cell.domain.interactor
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import com.android.systemui.animation.DialogTransitionAnimator
 import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator
 import com.android.systemui.dagger.qualifiers.Main
@@ -34,10 +36,13 @@ import com.android.systemui.statusbar.phone.SystemUIDialog
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.MobileConnectionRepository
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.MobileConnectionsRepository
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 class MobileDataTileUserActionInteractor
 @Inject
 constructor(
+    @ShadeDisplayAware private val context: Context,
     private val mobileConnectionsRepository: MobileConnectionsRepository,
     private val qsTileIntentUserActionHandler: QSTileIntentUserInputHandler,
     private val systemUIDialogFactory: SystemUIDialog.Factory,

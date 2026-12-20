@@ -2,6 +2,7 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import com.android.systemui.statusbar.chips.ui.model.Chronometer
 import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
@@ -94,6 +95,7 @@ import kotlinx.coroutines.delay
 import android.content.Context
 import android.graphics.drawable.Drawable
 import java.util.Calendar
+import java.time.Duration
 
 private val ChipHeight = 36.dp
 private val ChipShape = ShapeChip
@@ -854,25 +856,40 @@ private fun AospKeyguardChipText(
         is OngoingActivityChipModel.Content.Countdown ->
             PillMonoLabel(formatCountdownLong(content.secondsUntilStarted * 1000L), color, modifier)
         is OngoingActivityChipModel.Content.IconOnly -> Unit
+        is OngoingActivityChipModel.Content.TextVariants -> {
+            val text = content.textVariants.firstOrNull().orEmpty()
+            if (text.isNotBlank()) MarqueeText(text, color, modifier)
+        }
     }
 }
 
 @Composable
-private fun AospKeyguardTimerText(
-    content: OngoingActivityChipModel.Content.Timer,
-    color: Color,
-    modifier: Modifier,
-) {
-    var elapsedMs by remember(content.startTimeMs, content.isEventInFuture, content.timeSource) {
-        mutableLongStateOf(aospTimerElapsedMs(content))
+private fun AospKeyguardTimerText(content: OngoingActivityChipModel.Content.Timer, color: Color, modifier: Modifier) {
+    val chronometer = content.value
+    var elapsedMs by remember(chronometer, content.timeSource) {
+        mutableLongStateOf(aospKeyguardTimerElapsedMs(content))
     }
-    LaunchedEffect(content.startTimeMs, content.isEventInFuture, content.timeSource) {
+    LaunchedEffect(chronometer, content.timeSource) {
         while (true) {
-            elapsedMs = aospTimerElapsedMs(content)
-            delay(1000L - abs(content.startTimeMs - content.timeSource.getCurrentTime()) % 1000L)
+            elapsedMs = aospKeyguardTimerElapsedMs(content)
+            delay(250L)
         }
     }
     PillMonoLabel(formatCountdownLong(elapsedMs), color, modifier)
+}
+
+private fun aospKeyguardTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {
+    val duration =
+        when (val c = content.value) {
+            is Chronometer.Running -> {
+                val event = c.eventTime.asElapsedRealtime(content.timeSource)
+                val now = content.timeSource.elapsedRealtime()
+                val ms = if (c.isCountdown) event - now else now - event
+                Duration.ofMillis(ms.coerceAtLeast(0L))
+            }
+            is Chronometer.Paused -> c.atDuration
+        }
+    return duration.toMillis().coerceAtLeast(0L)
 }
 
 private fun aospTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {

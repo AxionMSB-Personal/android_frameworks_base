@@ -136,9 +136,7 @@ constructor(
         val isVisible = rootViewModel.isNotifIconContainerVisible.value
         val isFullWidthShade = shadeModeInteractor.isFullWidthShade.value
         val keepPromotedViewEndAligned =
-            PromotedNotificationUi.isEnabled &&
-                !isFullWidthShade &&
-                clockAlignment != ClockSettingsRepository.ALIGNMENT_RIGHT
+            !isFullWidthShade && clockAlignment != ClockSettingsRepository.ALIGNMENT_RIGHT
 
         constraintSet.apply {
             connect(nicId, TOP, AodPromotedNotificationSection.viewId, BOTTOM, bottomMargin)

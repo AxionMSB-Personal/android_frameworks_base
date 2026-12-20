@@ -128,6 +128,7 @@ constructor(
                                 vibratorHelper.get(),
                                 msdlPlayer.get(),
                                 overrideColor,
+                                configurationController = configurationController,
                             )
                         )
                     }

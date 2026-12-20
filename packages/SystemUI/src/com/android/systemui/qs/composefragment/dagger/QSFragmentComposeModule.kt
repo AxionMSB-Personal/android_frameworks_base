@@ -21,7 +21,6 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.TableLogBufferFactory
 import com.android.systemui.qs.ax.domain.AxQsMediaPolicy
-import com.android.systemui.qs.flags.QSComposeFragment
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.util.Utils
 import dagger.Module
@@ -38,9 +37,7 @@ interface QSFragmentComposeModule {
         @SysUISingleton
         @Named(QS_USING_MEDIA_PLAYER)
         fun providesUsingMedia(@ShadeDisplayAware context: Context): Boolean {
-            return AxQsMediaPolicy.useStockQsMediaHost &&
-                QSComposeFragment.isEnabled &&
-                Utils.useQsMediaPlayer(context)
+            return AxQsMediaPolicy.useStockQsMediaHost && Utils.useQsMediaPlayer(context)
         }
 
         @Provides

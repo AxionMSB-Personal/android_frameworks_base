@@ -30,6 +30,7 @@ import android.media.session.MediaController
 import android.media.session.PlaybackState
 import android.provider.Settings
 import android.net.Uri
+import android.os.UserHandle
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -552,7 +553,7 @@ constructor(
                 override fun onMetadataChanged(metadata: MediaMetadata?) {
                     applicationScope.launch {
                         mediaMutex.withLock {
-                            val currentController = activeControllers[dataModel.instanceId] ?: controller
+                            val currentController = activeControllerModels[instanceId]?.controller ?: controller
                             val meta = metadata ?: currentController.metadata ?: return@withLock
                             currentMedia
                                 .find { it.instanceId == instanceId }
@@ -609,7 +610,7 @@ constructor(
                                                     BitmapDrawable(applicationContext.resources, bitmap),
                                                     contentDescription = null,
                                                 )
-                                                val scheme = getScheme(artIcon, latestModel.packageName)
+                                                val scheme = getScheme(artIcon, latestModel.packageName, UserHandle.getUserId(latestModel.appUid))
                                                 Pair(bg, scheme)
                                             }
                                             artUriString != null -> {
@@ -627,7 +628,7 @@ constructor(
                                                         val loadedDrawable = artIcon.loadDrawable(applicationContext)
                                                         if (loadedDrawable != null) {
                                                             val bg = Icon.Loaded(loadedDrawable, contentDescription = null)
-                                                            val scheme = getScheme(artIcon, latestModel.packageName)
+                                                            val scheme = getScheme(artIcon, latestModel.packageName, UserHandle.getUserId(latestModel.appUid))
                                                             Pair(bg, scheme)
                                                         } else {
                                                             Pair(latestModel.background, latestModel.colorScheme)

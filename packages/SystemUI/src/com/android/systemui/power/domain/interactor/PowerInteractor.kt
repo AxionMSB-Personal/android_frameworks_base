@@ -55,6 +55,7 @@ class PowerInteractor
 @Inject
 constructor(
     private val repository: PowerRepository,
+    private val keyguardRepository: KeyguardRepository,
     @FalsingCollectorActual private val falsingCollector: FalsingCollector,
     private val screenOffAnimationController: ScreenOffAnimationController,
     private val statusBarStateController: StatusBarStateController,

@@ -206,6 +206,52 @@ constructor(
         uiEventLogger.log(WiredChargingRippleEvent.CHARGING_RIPPLE_PLAYED)
     }
 
+    private fun startCustomRipple() {
+        val mode = context.resources.getInteger(R.integer.config_chargingAnimMode)
+        if (mode == CHARGING_ANIM_MODE_CIRCLE) {
+            startCircleAnimation()
+        } else {
+            startRippleAnimation()
+        }
+    }
+
+    private fun startRippleAnimation() {
+        if (axRippleView.rippleInProgress() || axRippleView.parent != null) {
+            return
+        }
+        axRippleView.preloadRes()
+        windowLayoutParams.packageName = context.opPackageName
+        axRippleView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewDetachedFromWindow(view: View) {}
+
+            override fun onViewAttachedToWindow(view: View) {
+                axRippleView.startRipple(Runnable { windowManager.removeView(axRippleView) })
+                axRippleView.removeOnAttachStateChangeListener(this)
+            }
+        })
+        windowManager.addView(axRippleView, windowLayoutParams)
+        uiEventLogger.log(WiredChargingRippleEvent.CHARGING_RIPPLE_PLAYED)
+    }
+
+    private fun startCircleAnimation() {
+        if (axChargingCircleView.animationInProgress() || axChargingCircleView.parent != null) {
+            return
+        }
+        axChargingCircleView.setBatteryLevel(batteryLevel)
+        axChargingCircleView.preloadRes()
+        windowLayoutParams.packageName = context.opPackageName
+        axChargingCircleView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewDetachedFromWindow(view: View) {}
+
+            override fun onViewAttachedToWindow(view: View) {
+                axChargingCircleView.startAnimation(Runnable { windowManager.removeView(axChargingCircleView) })
+                axChargingCircleView.removeOnAttachStateChangeListener(this)
+            }
+        })
+        windowManager.addView(axChargingCircleView, windowLayoutParams)
+        uiEventLogger.log(WiredChargingRippleEvent.CHARGING_RIPPLE_PLAYED)
+    }
+
     companion object {
         private const val CHARGING_ANIM_MODE_CIRCLE = 1
     }

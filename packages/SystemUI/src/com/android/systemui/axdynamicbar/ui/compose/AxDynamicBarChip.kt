@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.Expandable
+import com.android.systemui.animation.Expandable as SystemExpandable
 import com.android.compose.animation.rememberExpandableController
 import com.android.compose.animation.scene.ContentKey
 import com.android.compose.animation.scene.ElementKey
@@ -131,6 +132,9 @@ private fun AxDynamicBarChipContent(
             shape = ChipShape,
             transitionControllerFactory = transitionControllerFactory,
         )
+    val chipExpandable = remember(expandableController) {
+        SystemExpandable(expandableController.transitionSource)
+    }
 
     val motionScheme = MaterialTheme.motionScheme
 
@@ -162,7 +166,7 @@ private fun AxDynamicBarChipContent(
                                 change.consume()
                                 val current = state?.event
                                 if (current is IslandEvent.AospChip) {
-                                    if (!viewModel.handleAospChipTap(current, expandableController.expandable)) {
+                                    if (!viewModel.handleAospChipTap(current, chipExpandable)) {
                                         viewModel.statusBarExpansion.toggle(boundsExpandable)
                                     }
                                 } else {
@@ -301,6 +305,7 @@ private fun AxDynamicBarChipContent(
                     }
                     if (event is IslandEvent.AospChip) {
                         Expandable(
+                            expandable = chipExpandable,
                             controller = expandableController,
                             modifier = Modifier.matchParentSize().graphicsLayer { alpha = 0f },
                             onClick = null,

@@ -40,6 +40,7 @@ import com.android.systemui.flashlight.flags.FlashlightStrength
 import com.android.systemui.flashlight.shared.logger.FlashlightLogger
 import com.android.systemui.flashlight.ui.composable.FlashlightSliderContainer
 import com.android.systemui.flashlight.ui.viewmodel.FlashlightSliderViewModel
+import com.android.systemui.flashlight.ui.viewmodel.FlashlightSliderViewModelInterface
 import com.android.systemui.flashlight.ui.viewmodel.FlashlightSliderViewModelLegacy
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
@@ -109,9 +110,14 @@ constructor(
     }
 
     @Composable
-    private fun FlashlightDialogContent(dialog: SystemUIDialog) {
-        val flashlightSliderViewModel =
-            rememberViewModel("FlashlightSliderViewModel") { viewModelFactory.create() }
+    private fun FlashlightDialogContent(dialog: SystemUIDialog, backend: SliderBackend) {
+        val flashlightSliderViewModel: FlashlightSliderViewModelInterface =
+            rememberViewModel("FlashlightSliderViewModel") {
+                when (backend) {
+                    SliderBackend.LEGACY -> legacyViewModelFactory.create()
+                    SliderBackend.REPOSITORY -> viewModelFactory.create()
+                }
+            }
         AlertDialogContent(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = {

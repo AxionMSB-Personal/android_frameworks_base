@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalView
 import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.Icon as SysUISharedIcon
 import com.android.systemui.common.ui.compose.Icon as SysUIIcon
+import com.android.systemui.statusbar.chips.ui.model.Chronometer
 import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -94,6 +95,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import java.lang.Math.toRadians
 import kotlinx.coroutines.delay
+import java.time.Duration
 
 @Composable
 internal fun PillEventIcon(
@@ -199,16 +201,6 @@ private fun AospChipPillIcon(
                     tint = color,
                     modifier = Modifier.size(SizeBadge),
                 )
-            }
-            is OngoingActivityChipModel.ChipIcon.StatusBarView -> {
-                val drawable = renderIcon.impl.drawable
-                if (drawable != null) {
-                    Image(
-                        bitmap = drawable.toScaledBitmap(SizeBadge),
-                        contentDescription = null,
-                        modifier = Modifier.size(SizeBadge),
-                    )
-                }
             }
             is OngoingActivityChipModel.ChipIcon.StatusBarNotificationIcon -> {
                 val drawable = remember(event.active.managingPackageName) {
@@ -1161,21 +1153,40 @@ private fun AospChipText(event: IslandEvent.AospChip, modifier: Modifier, overri
         is OngoingActivityChipModel.Content.Countdown ->
             PillMonoLabel(formatCountdownLong(c.secondsUntilStarted * 1000L), color, modifier)
         is OngoingActivityChipModel.Content.IconOnly -> {}
+        is OngoingActivityChipModel.Content.TextVariants -> {
+            val text = c.textVariants.firstOrNull().orEmpty()
+            if (text.isNotBlank()) MarqueeLabel(text, color, modifier)
+        }
     }
 }
 
 @Composable
 private fun AospChipTimerText(content: OngoingActivityChipModel.Content.Timer, color: Color, modifier: Modifier) {
-    var elapsedMs by remember(content.startTimeMs, content.isEventInFuture, content.timeSource) {
-        mutableLongStateOf(aospTimerElapsedMs(content))
+    val chronometer = content.value
+    var elapsedMs by remember(chronometer, content.timeSource) {
+        mutableLongStateOf(aospChipTimerElapsedMs(content))
     }
-    LaunchedEffect(content.startTimeMs, content.isEventInFuture, content.timeSource) {
+    LaunchedEffect(chronometer, content.timeSource) {
         while (true) {
-            elapsedMs = aospTimerElapsedMs(content)
-            delay(1000L - abs(content.startTimeMs - content.timeSource.getCurrentTime()) % 1000L)
+            elapsedMs = aospChipTimerElapsedMs(content)
+            delay(250L)
         }
     }
     PillMonoLabel(formatCountdownLong(elapsedMs), color, modifier)
+}
+
+private fun aospChipTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {
+    val duration =
+        when (val c = content.value) {
+            is Chronometer.Running -> {
+                val event = c.eventTime.asElapsedRealtime(content.timeSource)
+                val now = content.timeSource.elapsedRealtime()
+                val ms = if (c.isCountdown) event - now else now - event
+                Duration.ofMillis(ms.coerceAtLeast(0L))
+            }
+            is Chronometer.Paused -> c.atDuration
+        }
+    return duration.toMillis().coerceAtLeast(0L)
 }
 
 private fun aospTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {

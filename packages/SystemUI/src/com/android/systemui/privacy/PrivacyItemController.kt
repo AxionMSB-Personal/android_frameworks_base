@@ -99,12 +99,11 @@ constructor(
             override fun onFlagMediaProjectionChanged(flag: Boolean) {
                 callbacks.forEach { it.get()?.onFlagMediaProjectionChanged(flag) }
             }
-        }
 
-        override fun onPrivacyIndicatorSettingsChanged() {
-            update()
+            override fun onPrivacyIndicatorSettingsChanged() {
+                update()
+            }
         }
-    }
 
     private val privacyItemMonitorCallback =
         object : PrivacyItemMonitor.Callback {

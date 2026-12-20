@@ -65,7 +65,6 @@ fun VariableDayDate(
                 shorter.width <= constraints.maxWidth -> shorter
                 else -> null
             }
-        val placeable = selectedMeasurable.measure(selectedConstraints)
 
         if (selectedPlaceable == null) {
             // Neither fits, render nothing.

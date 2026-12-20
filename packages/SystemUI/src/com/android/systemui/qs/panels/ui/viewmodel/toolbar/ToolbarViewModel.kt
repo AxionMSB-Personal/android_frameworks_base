@@ -54,6 +54,7 @@ import dagger.assisted.AssistedInject
 import javax.inject.Provider
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -124,37 +125,29 @@ constructor(
         private set
 
     val foregroundServicesViewModel: FooterActionsForegroundServicesButtonViewModel? by
-        hydrator.hydratedStateOf(
-            traceName = "foregroundServicesViewModel",
-            initialValue = null,
-            source =
-                combine(
-                        footerActionsInteractor.foregroundServicesCount,
-                        footerActionsInteractor.hasNewForegroundServices,
-                        footerActionsInteractor.securityButtonConfig,
-                        textFeedbackInteractor.textFeedback,
-                    ) {
+        combine(
+                footerActionsInteractor.foregroundServicesCount,
+                footerActionsInteractor.hasNewForegroundServices,
+                footerActionsInteractor.securityButtonConfig,
+                textFeedbackInteractor.textFeedback,
+            ) { foregroundServicesCount, hasNewChanges, securityConfig, textFeedbackModel ->
+                if (foregroundServicesCount <= 0) {
+                    null
+                } else {
+                    foregroundServicesButtonViewModel(
+                        qsThemedContext,
                         foregroundServicesCount,
+                        securityConfig?.let {
+                            securityButtonViewModel(it, ::onSecurityButtonClicked)
+                        },
+                        textFeedbackModel,
                         hasNewChanges,
-                        securityConfig,
-                        textFeedbackModel ->
-                        if (foregroundServicesCount <= 0) {
-                            null
-                        } else {
-                            foregroundServicesButtonViewModel(
-                                qsThemedContext,
-                                foregroundServicesCount,
-                                securityConfig?.let {
-                                    securityButtonViewModel(it, ::onSecurityButtonClicked)
-                                },
-                                textFeedbackModel,
-                                hasNewChanges,
-                                ::onForegroundServiceButtonClicked,
-                            )
-                        }
-                    }
-                    .distinctUntilChanged(),
-        )
+                        ::onForegroundServiceButtonClicked,
+                    )
+                }
+            }
+            .distinctUntilChanged()
+            .hydratedStateOf(initialValue = null)
 
     /**
      * Whether the security info text should be shown. When this is `true`, only the icon should be
@@ -236,6 +229,19 @@ constructor(
     fun onSecurityButtonClicked(quickSettingsContext: Context, expandable: Expandable) {
         falsingInteractor.runIfNotFalseTap {
             footerActionsInteractor.showDeviceMonitoringDialog(quickSettingsContext, expandable)
+        }
+    }
+
+    private fun onForegroundServiceButtonClicked(expandable: Expandable) {
+        falsingInteractor.runIfNotFalseTap {
+            activityStarter.dismissKeyguardThenExecute(
+                {
+                    footerActionsInteractor.showForegroundServicesDialog(expandable)
+                    false /* if the dismiss should be deferred */
+                },
+                null /* cancelAction */,
+                true /* afterKeyguardGone */,
+            )
         }
     }
 

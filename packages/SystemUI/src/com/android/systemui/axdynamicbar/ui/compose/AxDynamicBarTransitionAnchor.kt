@@ -16,6 +16,7 @@ import com.android.systemui.animation.ActivityTransitionAnimator
 import com.android.systemui.animation.DialogCuj
 import com.android.systemui.animation.DialogTransitionAnimator
 import com.android.systemui.animation.Expandable
+import com.android.systemui.animation.TransitionSource
 import com.android.systemui.animation.TransitionAnimator
 import kotlin.math.roundToInt
 
@@ -25,10 +26,12 @@ internal fun rememberBoundsExpandable(bounds: Rect?): Expandable {
     val currentBounds = rememberUpdatedState(bounds)
     val identity = remember { Any() }
     return remember(view, identity) {
-        BoundsExpandable(
-            sourceView = view,
-            sourceIdentity = identity,
-            boundsProvider = { currentBounds.value },
+        Expandable(
+            BoundsTransitionSource(
+                sourceView = view,
+                sourceIdentity = identity,
+                boundsProvider = { currentBounds.value },
+            )
         )
     }
 }
@@ -45,11 +48,14 @@ internal fun LayoutCoordinates.screenBounds(view: View): Rect {
     )
 }
 
-private class BoundsExpandable(
+private class BoundsTransitionSource(
     private val sourceView: View,
     private val sourceIdentity: Any,
     private val boundsProvider: () -> Rect?,
-) : Expandable {
+) : TransitionSource {
+    override var isSourceVisible: Boolean = true
+    override var onSourceVisibilityChanged: (Boolean) -> Unit = {}
+
     override fun activityTransitionController(
         launchCujType: Int?,
         cookie: ActivityTransitionAnimator.TransitionCookie?,
@@ -67,10 +73,13 @@ private class BoundsExpandable(
 
 private class BoundsDialogTransitionController(
     private val sourceView: View,
-    override val sourceIdentity: Any,
+    private val sourceIdentity: Any,
     private val boundsProvider: () -> Rect?,
     override val cuj: DialogCuj?,
 ) : DialogTransitionAnimator.Controller {
+    override val dialogIdentity: Any
+        get() = sourceIdentity
+
     override val viewRoot: ViewRootImpl?
         get() = sourceView.viewRootImpl
 

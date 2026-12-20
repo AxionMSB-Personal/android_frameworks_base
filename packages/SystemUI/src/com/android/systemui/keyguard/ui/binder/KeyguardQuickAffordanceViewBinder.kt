@@ -96,6 +96,7 @@ constructor(
     ): Binding {
         val button = view as ImageView
         val configurationBasedDimensions = MutableStateFlow(loadFromResources(view))
+        var latestViewModel: KeyguardQuickAffordanceViewModel? = null
         val hapticsViewModel = hapticsViewModelFactory.create()
         val cornerRadius = view.resources.getDimension(R.dimen.keyguard_affordance_fixed_radius)
         val blurRadius =

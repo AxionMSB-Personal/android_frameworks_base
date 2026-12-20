@@ -51,6 +51,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.viewinterop.AndroidView
 import com.android.compose.modifiers.skipToLookaheadSize
 import com.android.systemui.res.R
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.android.compose.theme.PlatformTheme
+import com.android.settingslib.R as SettingsLibR
 
 /**
  * Displays the content for the Internet details dialog.
@@ -76,6 +86,7 @@ fun InternetDetailsContent(viewModel: InternetDetailsViewModel, onContentReady: 
         }
     }
 
+    val extrasVm = viewModel.extrasViewModel
     AndroidView(
         modifier =
             Modifier.fillMaxWidth()

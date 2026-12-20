@@ -2225,7 +2225,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     }
 
     private void maybeResetEarlyExpansion() {
-        if (QSComposeFragment.isEnabled() && qsComposeFragmentEarlyExpansion()) {
+        if (QSComposeFragment.isEnabled()) {
             updateQsState();
             if (AxQsMediaPolicy.useStockQsMediaHost) {
                 mMediaHierarchyManager.setQsExpanded(getExpanded());

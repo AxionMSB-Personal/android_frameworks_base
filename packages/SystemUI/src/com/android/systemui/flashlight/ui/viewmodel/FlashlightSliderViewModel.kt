@@ -54,7 +54,7 @@ constructor(
     private val logger: FlashlightLogger,
     private val uiEventLogger: UiEventLogger,
     private val imageLoader: ImageLoader,
-) : HydratedActivatable() {
+) : HydratedActivatable(), FlashlightSliderViewModelInterface {
 
     val currentFlashlightLevel: FlashlightModel.Available.Level? by
         flashlightInteractor.state

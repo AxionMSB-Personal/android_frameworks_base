@@ -535,6 +535,7 @@ object TileMotionTestKeys {
     val Squishness = MotionTestValueKey<Float>("tile_squishiness")
 }
 
+private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun backgroundTileColors(): Color {

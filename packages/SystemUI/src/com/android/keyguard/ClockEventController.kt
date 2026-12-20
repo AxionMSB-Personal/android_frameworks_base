@@ -54,7 +54,6 @@ import com.android.systemui.keyguard.shared.model.KeyguardState.LOCKSCREEN
 import com.android.systemui.keyguard.shared.model.TransitionState
 import com.android.systemui.keyguard.ui.viewmodel.DozingToLockscreenTransitionViewModel
 import com.android.systemui.lifecycle.repeatWhenAttached
-import com.android.systemui.media.MediaArtInteractor
 import com.android.systemui.log.core.Logger
 import com.android.systemui.plugins.keyguard.VPointF
 import com.android.systemui.plugins.keyguard.VRectF
@@ -108,6 +107,7 @@ constructor(
     private val broadcastDispatcher: BroadcastDispatcher,
     private val batteryController: BatteryController,
     private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
+    private val statusBarStateController: StatusBarStateController,
     // TODO b/362719719 - We should use the configuration controller associated with the display.
     private val configurationController: ConfigurationController,
     val context: Context,
@@ -266,6 +266,8 @@ constructor(
     private var areClockViewsShowing: Boolean? = null
     private val regionSamplingEnabled = featureFlags.isEnabled(REGION_SAMPLING)
     private var largeClockDisplayId = Display.DEFAULT_DISPLAY
+    private val largeClockOnSecondaryDisplay: Boolean
+        get() = largeClockDisplayId != Display.DEFAULT_DISPLAY
 
     val dozeAmount = MutableStateFlow(0f)
     val smallClockBounds = MutableStateFlow<VRectF>(VRectF.ZERO)
@@ -551,7 +553,6 @@ constructor(
     private var depthBlockedByBouncer = false
     private var depthBlockedByAlpha = false
     private var depthBlockedByDozeAmount = false
-    private var depthBlockedByMediaArt = false
     private val depthScrimListener = object : ScrimUtils.ScrimEventListener {
         override fun onKeyguardShowingChanged(showing: Boolean) {
             if (showing) {
@@ -595,7 +596,6 @@ constructor(
             && !depthBlockedByBouncer
             && !depthBlockedByAlpha
             && !depthBlockedByDozeAmount
-            && !depthBlockedByMediaArt
         clock?.events?.onDepthEffectVisibilityChanged(visible)
     }
     private fun handleZenMode(zen: Int) {
@@ -886,16 +886,6 @@ constructor(
         }
     }
 
-    private fun listenForMediaArtVisibility(scope: CoroutineScope): Job {
-        return scope.launch {
-            mediaArtInteractor.uiState
-                .map { it.isVisible }
-                .collect { visible ->
-                    depthBlockedByMediaArt = visible
-                    updateDepthVisibility()
-                }
-        }
-    }
 
     class TimeListener(val clockFace: ClockFaceController, val executor: DelayableExecutor) {
         val predrawListener =
