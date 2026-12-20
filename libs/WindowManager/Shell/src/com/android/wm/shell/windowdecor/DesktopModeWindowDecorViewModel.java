@@ -729,10 +729,7 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
                     public void onChange(boolean selfChange) {
                         forAllWindowDecorations(decoration -> {
                             final RunningTaskInfo taskInfo = decoration.getTaskInfo();
-                            decoration.relayout(taskInfo,
-                                    ENABLE_DISPLAY_FOCUS_IN_SHELL_TRANSITIONS.isTrue()
-                                            ? decoration.getHasGlobalFocus()
-                                            : taskInfo.isFocused,
+                            decoration.relayout(taskInfo, decoration.getHasGlobalFocus(),
                                     decoration.getExclusionRegion());
                         });
                     }
