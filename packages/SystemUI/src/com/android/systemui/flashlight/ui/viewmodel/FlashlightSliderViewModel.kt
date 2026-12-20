@@ -56,12 +56,12 @@ constructor(
     private val imageLoader: ImageLoader,
 ) : HydratedActivatable(), FlashlightSliderViewModelInterface {
 
-    val currentFlashlightLevel: FlashlightModel.Available.Level? by
+    override val currentFlashlightLevel: FlashlightModel.Available.Level? by
         flashlightInteractor.state
             .filterIsInstance(FlashlightModel.Available.Level::class)
             .hydratedStateOf(flashlightInteractor.state.value as? FlashlightModel.Available.Level)
 
-    val isFlashlightAdjustable: Boolean by
+    override val isFlashlightAdjustable: Boolean by
         flashlightInteractor.state
             .map { it is FlashlightModel.Available.Level }
             .hydratedStateOf(flashlightInteractor.state.value is FlashlightModel.Available.Level)

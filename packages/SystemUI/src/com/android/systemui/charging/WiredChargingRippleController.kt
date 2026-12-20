@@ -70,6 +70,7 @@ constructor(
     private val uiEventLogger: UiEventLogger,
 ) {
     private var pluggedIn: Boolean = false
+    private var batteryLevel: Int = 0
     private val rippleEnabled: Boolean =
         featureFlags.isEnabled(Flags.CHARGING_RIPPLE) &&
             !SystemProperties.getBoolean("persist.debug.suppress-charging-ripple", false)
@@ -125,6 +126,7 @@ constructor(
                         return
                     }
 
+                    batteryLevel = level
                     if (!pluggedIn && nowPluggedIn) {
                         startRippleWithDebounce()
                     }

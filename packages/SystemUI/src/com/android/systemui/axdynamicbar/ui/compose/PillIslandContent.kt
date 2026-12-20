@@ -1189,14 +1189,6 @@ private fun aospChipTimerElapsedMs(content: OngoingActivityChipModel.Content.Tim
     return duration.toMillis().coerceAtLeast(0L)
 }
 
-private fun aospTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {
-    val now = content.timeSource.getCurrentTime()
-    return if (content.isEventInFuture) {
-        (content.startTimeMs - now).coerceAtLeast(0L)
-    } else {
-        (now - content.startTimeMs).coerceAtLeast(0L)
-    }
-}
 
 @Composable
 private fun AospChipDeltaText(content: OngoingActivityChipModel.Content.ShortTimeDelta, color: Color, modifier: Modifier) {
@@ -1546,7 +1538,6 @@ private fun NotifBellBadge(modifier: Modifier, count: Int) {
         }
     }
 }
-
 
 @Composable
 fun PulsingDot(color: Color, size: Dp = 8.dp, durationMs: Int = 600, minAlpha: Float = AlphaDisabled) {

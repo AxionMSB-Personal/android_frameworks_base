@@ -892,14 +892,6 @@ private fun aospKeyguardTimerElapsedMs(content: OngoingActivityChipModel.Content
     return duration.toMillis().coerceAtLeast(0L)
 }
 
-private fun aospTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {
-    val now = content.timeSource.getCurrentTime()
-    return if (content.isEventInFuture) {
-        (content.startTimeMs - now).coerceAtLeast(0L)
-    } else {
-        (now - content.startTimeMs).coerceAtLeast(0L)
-    }
-}
 
 @Composable
 private fun AospKeyguardDeltaText(
