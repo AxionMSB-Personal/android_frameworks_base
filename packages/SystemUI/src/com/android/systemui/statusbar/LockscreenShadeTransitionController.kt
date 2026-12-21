@@ -311,6 +311,9 @@ constructor(
         return isLockedDownShade
     }
 
+    fun isForbiddenSwipeDownQS(): Boolean =
+        forbiddenSwipeDownQSController.getForbiddenSwipeDownQS()
+
     /** @return true if the interaction is accepted, false if it should be cancelled */
     internal fun canDragDown(startingChild: View? = null): Boolean {
         if (SceneContainerFlag.isEnabled) {
@@ -620,13 +623,17 @@ constructor(
             expandView.isGroupExpansionChanging = true
             expandView.entryAdapter.sbn?.userId?.let { userId = it }
         }
+        val forbiddenQs = forbiddenSwipeDownQSController.getForbiddenSwipeDownQS()
         var fullShadeNeedsBouncer =
             (!lockScreenUserManager.shouldShowLockscreenNotifications() ||
-                falsingCollector.shouldEnforceBouncer())
-        if (keyguardBypassController.bypassEnabled) {
+                falsingCollector.shouldEnforceBouncer() ||
+                forbiddenQs)
+        if (keyguardBypassController.bypassEnabled && !forbiddenQs) {
             fullShadeNeedsBouncer = false
         }
-        if (lockScreenUserManager.isLockscreenPublicMode(userId) && fullShadeNeedsBouncer) {
+        if ((lockScreenUserManager.isLockscreenPublicMode(userId) || forbiddenQs) &&
+            fullShadeNeedsBouncer
+        ) {
             statusBarStateController.setLeaveOpenOnKeyguardHide(true)
             var onDismissAction: OnDismissAction? = null
             if (animationHandler != null) {

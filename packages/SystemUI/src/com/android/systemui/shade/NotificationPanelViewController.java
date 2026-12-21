@@ -1387,6 +1387,12 @@ public final class NotificationPanelViewController implements
     }
 
     public void expandToQs() {
+        if (isKeyguardShowing()
+                && mLockscreenShadeTransitionController.isForbiddenSwipeDownQS()) {
+            mLockscreenShadeTransitionController.goToLockedShade(
+                    /* expandedView= */ null, /* needsQSAnimation= */ true);
+            return;
+        }
         if (mQsController.isExpansionEnabled()) {
             mQsController.setExpandImmediate(true);
             setShowShelfOnly(true);
@@ -1416,6 +1422,12 @@ public final class NotificationPanelViewController implements
 
     @Override
     public void expandToNotifications() {
+        if (isKeyguardShowing()
+                && mLockscreenShadeTransitionController.isForbiddenSwipeDownQS()) {
+            mLockscreenShadeTransitionController.goToLockedShade(
+                    /* expandedView= */ null, /* needsQSAnimation= */ true);
+            return;
+        }
         if (mSplitShadeEnabled && (isShadeFullyExpanded() || isExpandingOrCollapsing())) {
             return;
         }
