@@ -35,7 +35,6 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
     private boolean mIsHeadsUp;
 
     private View mStartSide, mStatusIcons;
-    private NetworkTraffic mNetworkTrafficStart, mNetworkTrafficCenter, mNetworkTrafficEnd;
     private Animator mCurrentAnimation;
 
     /**
@@ -47,12 +46,6 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
         mIconAlphaWhenOpaque = res.getFraction(R.dimen.status_bar_icon_drawing_alpha, 1, 1);
         mStartSide = statusBarView.findViewById(R.id.status_bar_start_side_except_heads_up);
         mStatusIcons = statusBarView.findViewById(R.id.statusIcons);
-        /*mNetworkTrafficStart = statusBarView.findViewById(R.id.network_traffic_start);
-        mNetworkTrafficCenter = statusBarView.findViewById(R.id.network_traffic_center);
-        mNetworkTrafficEnd = statusBarView.findViewById(R.id.network_traffic_end);
-        mNetworkTrafficStart.setViewPosition(0);        /* start side display */
-        mNetworkTrafficCenter.setViewPosition(1);       /* center display */
-        mNetworkTrafficEnd.setViewPosition(2);          /* end side display */
         applyModeBackground(-1, getMode(), false /*animate*/);
         applyMode(getMode(), false /*animate*/);
     }
@@ -119,10 +112,7 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
             AnimatorSet anims = new AnimatorSet();
             anims.playTogether(
                     animateTransitionTo(mStartSide, newStartSideAlpha),
-                    animateTransitionTo(mStatusIcons, newStatusIconsAlpha),
-                    /*animateTransitionTo(mNetworkTrafficStart, newStatusIconsAlpha),
-                    animateTransitionTo(mNetworkTrafficCenter, newStatusIconsAlpha),
-                    animateTransitionTo(mNetworkTrafficEnd, newStatusIconsAlpha)
+                    animateTransitionTo(mStatusIcons, newStatusIconsAlpha)
                     );
             if (isLightsOut(mode)) {
                 anims.setDuration(LIGHTS_OUT_DURATION);
@@ -132,9 +122,6 @@ public final class PhoneStatusBarTransitions extends BarTransitions {
         } else {
             mStartSide.setAlpha(newStartSideAlpha);
             mStatusIcons.setAlpha(newStatusIconsAlpha);
-            /*mNetworkTrafficStart.setAlpha(newStatusIconsAlpha);
-            mNetworkTrafficCenter.setAlpha(newStatusIconsAlpha);
-            mNetworkTrafficEnd.setAlpha(newStatusIconsAlpha);
         }
     }
 }

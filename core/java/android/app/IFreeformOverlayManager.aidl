@@ -3,7 +3,7 @@ package android.app;
 import android.app.IFreeformDisplayCallback;
 import android.view.Surface;
 
-/** {@hide} */
+/** @hide */
 interface IFreeformOverlayManager {
     void launchInFreeform(String packageName);
     void launchInFreeformActivity(String packageName, String activityName);

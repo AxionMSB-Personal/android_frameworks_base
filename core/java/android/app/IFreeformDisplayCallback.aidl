@@ -1,6 +1,6 @@
 package android.app;
 
-/** {@hide} */
+/** @hide */
 oneway interface IFreeformDisplayCallback {
     void onDisplayAdd(int displayId);
     void onDisplayPaused();
