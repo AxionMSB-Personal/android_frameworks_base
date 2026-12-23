@@ -42,13 +42,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.android.compose.PlatformSliderColors
 import com.android.systemui.common.shared.colors.SystemUISliderColors
@@ -286,15 +284,9 @@ private fun ActiveSliderTrackBlur(
 ) {
     val fraction = valueFraction.coerceIn(0f, 1f)
     if (fraction <= 0f) return
-    val alignment =
-        if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
-            Alignment.CenterEnd
-        } else {
-            Alignment.CenterStart
-        }
     Box(
         modifier = modifier,
-        contentAlignment = alignment,
+        contentAlignment = Alignment.CenterStart,
     ) {
         AxBlurSurface(
             modifier = Modifier
