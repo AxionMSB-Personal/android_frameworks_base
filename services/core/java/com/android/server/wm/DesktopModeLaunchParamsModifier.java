@@ -97,6 +97,14 @@ class DesktopModeLaunchParamsModifier extends DefaultLaunchParamsModifier {
             @NonNull LaunchParamsController.LaunchParams currentParams,
             @NonNull LaunchParamsController.LaunchParams outParams) {
 
+        final String targetPkg = activity != null ? activity.packageName
+                : (task != null ? task.getBasePackageName() : null);
+        if ("com.android.axion.axpcmode".equals(targetPkg)) {
+            outParams.mWindowingMode = WINDOWING_MODE_FULLSCREEN;
+            appendLog("axpcmode always launches fullscreen");
+            return RESULT_DONE;
+        }
+
         if (!canEnterDesktopMode(mContext)) {
             appendLog("desktop mode is not enabled, skipping");
             return RESULT_SKIP;
