@@ -3288,9 +3288,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 mBackgroundDrawable = new ScrimDrawable();
             }
             View listView = dialog.findViewById(R.id.list);
-            if (listView != null) {
-                listView.setBackgroundTintList(
-                        AxBlurColors.surfaceContainerTintList(dialog.getContext()));
+            if (listView != null && !(listView instanceof GlobalActionsBlurConstraintLayout)) {
+                listView.setBackgroundTintList(ColorStateList.valueOf(
+                        AxBlurColors.surfaceContainer(dialog.getContext())));
             }
             // If user entered from the lock screen and smart lock was enabled, disable it
             int user = mSelectedUserInteractor.getSelectedUserId();
