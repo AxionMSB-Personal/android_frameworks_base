@@ -197,7 +197,8 @@ public interface KeyguardModule {
             Lazy<CommunalSettingsInteractor> communalSettingsInteractor,
             WindowManagerOcclusionManager windowManagerOcclusionManager,
             Optional<UiLatencyStatsManager> uiLatencyStatsManager,
-            Lazy<SceneInteractor> sceneInteractor) {
+            Lazy<SceneInteractor> sceneInteractor,
+            NTForbiddenSwipeDownQSController ntForbiddenSwipeDownQSController) {
         return new KeyguardViewMediator(
                 context,
                 uiEventLogger,
@@ -252,7 +253,8 @@ public interface KeyguardModule {
                 communalSettingsInteractor,
                 windowManagerOcclusionManager,
                 uiLatencyStatsManager,
-                sceneInteractor);
+                sceneInteractor,
+                ntForbiddenSwipeDownQSController);
     }
 
     /** */

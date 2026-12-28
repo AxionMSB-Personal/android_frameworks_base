@@ -664,8 +664,6 @@ public class NotificationStackScrollLayout
         }
     }
 
-    private final FeatureFlags mFeatureFlags;
-
     private final ExpandableView.OnHeightChangedListener mOnChildHeightChangedListener =
             new ExpandableView.OnHeightChangedListener() {
                 @Override
@@ -4609,12 +4607,8 @@ public class NotificationStackScrollLayout
         if (axAmbientStateEx.getSplitShadeEnabled()) {
             return false;
         }
-        if (QSComposeFragment.isEnabled()) {
-            if (mQSHeaderBoundsProvider == null) {
-                return false;
-            } else {
-                mQSHeaderBoundsProvider.getBoundsOnScreenProvider().invoke(mQsHeaderBound);
-            }
+        if (mQSHeaderBoundsProvider == null) {
+            return false;
         } else {
             mQSHeaderBoundsProvider.getBoundsOnScreenProvider().invoke(mQsHeaderBound);
         }
@@ -7811,14 +7805,14 @@ public class NotificationStackScrollLayout
         for (int i = 0; i < childCount; i++) {
             ExpandableView child = getChildAtIndex(i);
             if (child instanceof ExpandableNotificationRow row) {
-                NotificationEntry entry = row.getEntry();
-                if (entry == null) continue;
-                StatusBarNotification sbn = entry.getSbn();
+                if (row.getEntryAdapter() == null) continue;
+                StatusBarNotification sbn = row.getEntryAdapter().getSbn();
+                if (sbn == null) continue;
                 if (packageName != null && !packageName.equals(sbn.getPackageName())) {
                     continue;
                 }
                 row.setHideSensitive(hideSensitive, false, 0, 0);
-                onChildHeightChanged(child, true);
+                onChildHeightChanged(child, true, "NSSL.onAppLockerUpdate");
             }
         }
         updateContentHeight();

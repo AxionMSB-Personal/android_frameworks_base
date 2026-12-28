@@ -14,6 +14,7 @@ import com.android.internal.org.bouncycastle.asn1.x500.X500Name;
 import com.android.internal.org.bouncycastle.cert.X509CertificateHolder;
 import com.android.internal.org.bouncycastle.crypto.params.ECDomainParameters;
 import com.android.internal.org.bouncycastle.crypto.params.ECPrivateKeyParameters;
+import com.android.internal.org.bouncycastle.math.ec.ECPoint;
 import com.android.internal.org.bouncycastle.jcajce.provider.asymmetric.ec.BCECPrivateKey;
 import com.android.internal.org.bouncycastle.jce.provider.BouncyCastleProvider;
 import com.android.internal.org.bouncycastle.jcajce.provider.asymmetric.ec.KeyFactorySpi.EC;
@@ -263,13 +264,14 @@ public class KeyBoxManager {
                             inKey = false;
                             if (currentAlgorithm == null || privateKeyPem == null
                                     || certificatePems.isEmpty()) {
-                                throw new IllegalArgumentException("Incomplete <Key> block");
+                                Log.w(TAG, "Skipping incomplete <Key> block");
+                            } else if (processKeybox(next, currentAlgorithm, privateKeyPem,
+                                    certificatePems)) {
+                                parsedKeyCount++;
+                                boxHasKey = true;
+                            } else {
+                                Log.w(TAG, "Skipping invalid <Key> block: " + currentAlgorithm);
                             }
-                            if (!processKeybox(next, currentAlgorithm, privateKeyPem, certificatePems)) {
-                                throw new IllegalArgumentException("Invalid <Key> block: " + currentAlgorithm);
-                            }
-                            parsedKeyCount++;
-                            boxHasKey = true;
                         } else if ("Keybox".equals(tagName)) {
                             if (boxHasKey) parsedKeyboxCount++;
                             boxHasKey = false;
@@ -338,7 +340,7 @@ public class KeyBoxManager {
             }
             if (certificates.isEmpty()) return false;
 
-            if (!normalizedAlgorithm.equalsIgnoreCase(privateKey.getAlgorithm())) {
+            if (!algorithmMatches(normalizedAlgorithm, privateKey.getAlgorithm())) {
                 Log.e(TAG, "Private key has unexpected algorithm: " + normalizedAlgorithm);
                 return false;
             }
@@ -357,8 +359,44 @@ public class KeyBoxManager {
         }
     }
 
+    private static boolean algorithmMatches(String expected, String actual) {
+        if (actual == null) return false;
+        if (expected.equalsIgnoreCase(actual)) return true;
+        return "EC".equalsIgnoreCase(expected) && "ECDSA".equalsIgnoreCase(actual);
+    }
+
+    private static boolean matchesByKeyMaterial(PrivateKey privateKey, PublicKey publicKey,
+            String algorithm) {
+        if ("EC".equals(algorithm) && privateKey instanceof BCECPrivateKey
+                && publicKey instanceof java.security.interfaces.ECPublicKey) {
+            try {
+                ECPrivateKeyParameters params =
+                        ((BCECPrivateKey) privateKey).engineGetKeyParameters();
+                ECPoint q = params.getParameters().getG().multiply(params.getD()).normalize();
+                java.security.interfaces.ECPublicKey ecPublic =
+                        (java.security.interfaces.ECPublicKey) publicKey;
+                return q.getAffineXCoord().toBigInteger()
+                                .equals(ecPublic.getW().getAffineX())
+                        && q.getAffineYCoord().toBigInteger()
+                                .equals(ecPublic.getW().getAffineY());
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+        if ("RSA".equals(algorithm)
+                && privateKey instanceof java.security.interfaces.RSAPrivateKey
+                && publicKey instanceof java.security.interfaces.RSAPublicKey) {
+            return ((java.security.interfaces.RSAPrivateKey) privateKey).getModulus()
+                    .equals(((java.security.interfaces.RSAPublicKey) publicKey).getModulus());
+        }
+        return false;
+    }
+
     private static void verifyPrivateKey(PrivateKey privateKey, PublicKey publicKey,
             String algorithm) throws Exception {
+        if (matchesByKeyMaterial(privateKey, publicKey, algorithm)) return;
+        // Fall back to a sign/verify round-trip for key implementations that do not expose
+        // the raw key material through the standard JCA interfaces.
         String sigAlgorithm = "EC".equals(algorithm) ? "SHA256withECDSA" : "SHA256withRSA";
         byte[] challenge = new byte[32];
         new SecureRandom().nextBytes(challenge);
@@ -401,7 +439,7 @@ public class KeyBoxManager {
 
         X509Certificate leaf = null;
         for (X509Certificate candidate : unique) {
-            if (!algorithm.equalsIgnoreCase(candidate.getPublicKey().getAlgorithm())) continue;
+            if (!algorithmMatches(algorithm, candidate.getPublicKey().getAlgorithm())) continue;
             try {
                 verifyPrivateKey(privateKey, candidate.getPublicKey(), algorithm);
             } catch (Exception ignored) {
@@ -442,18 +480,15 @@ public class KeyBoxManager {
                 } catch (Exception ignored) {
                     continue;
                 }
-                if (next != null) {
-                    throw new java.security.cert.CertificateException(
-                            "Ambiguous keybox: multiple matching issuer certificates");
-                }
                 next = candidate;
+                break;
             }
             if (next == null) break;
             current = next;
         }
         if (!remaining.isEmpty()) {
-            throw new java.security.cert.CertificateException(
-                    "Keybox contains certificates disconnected from private key's chain");
+            Log.w(TAG, "Ignoring " + remaining.size()
+                    + " certificate(s) disconnected from the keybox chain");
         }
         return ordered;
     }

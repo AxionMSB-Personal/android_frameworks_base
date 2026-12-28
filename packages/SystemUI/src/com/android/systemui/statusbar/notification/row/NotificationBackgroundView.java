@@ -152,18 +152,13 @@ public class NotificationBackgroundView extends View implements Dumpable,
             }
 
             if (!NotificationAddXOnHoverToDismiss.isEnabled()) {
-                if (mBackgroundBlurDrawable != null) {
-                    draw(canvas, mBackgroundBlurDrawable);
-                } else {
-                    draw(canvas, mBackground);
-                }
+                draw(canvas, mBackground);
                 canvas.restore();
                 return;
             }
 
             Rect backgroundBounds = null;
-            if (mBackground != null || mBackgroundBlurDrawable != null
-                    || mDrawDismissButtonCutout) {
+            if (mBackground != null || mDrawDismissButtonCutout) {
                 backgroundBounds = calculateBackgroundBounds();
             }
 
@@ -427,9 +422,6 @@ public class NotificationBackgroundView extends View implements Dumpable,
             baseLayer.mutate().setTintMode(PorterDuff.Mode.SRC_ATOP);
             baseLayer.setTint(tintColor);
         }
-        if (mBackgroundBlurDrawable != null) {
-            mBackgroundBlurDrawable.setColor(tintColor);
-        }
         mTintColor = tintColor;
         setStatefulColors();
         invalidate();
@@ -526,9 +518,6 @@ public class NotificationBackgroundView extends View implements Dumpable,
             return;
         }
         mBackground.setAlpha(drawableAlpha);
-        if (mBackgroundBlurDrawable != null) {
-            mBackgroundBlurDrawable.setAlpha(drawableAlpha);
-        }
     }
 
     /**
@@ -559,7 +548,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
 
     @VisibleForTesting
     protected boolean isBlurEnabled() {
-        return mBackgroundBlurDrawable != null;
+        return mAxBlurEnabled;
     }
 
     private void updateBackgroundRadii() {
@@ -573,11 +562,6 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 gradientDrawable.setCornerRadii(mCornerRadii);
             }
             updateFocusOverlayRadii(layerDrawable);
-        }
-        if (mBackgroundBlurDrawable != null) {
-            mBackgroundBlurDrawable.setCornerRadius(mCornerRadii[0], mCornerRadii[1],
-                    mCornerRadii[2], mCornerRadii[3], mCornerRadii[4], mCornerRadii[5],
-                    mCornerRadii[6], mCornerRadii[7]);
         }
     }
 
@@ -648,7 +632,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 + " tintColor=" + hexColorString(mTintColor)
                 + " rippleColor=" + hexColorString(mRippleColor)
                 + " bgColor=" + DrawableDumpKt.getSolidColor(mBackground)
-                + " blurEnabled=" + (mBackgroundBlurDrawable != null)
+                + " blurEnabled=" + mAxBlurEnabled
                 + ">";
 
     }

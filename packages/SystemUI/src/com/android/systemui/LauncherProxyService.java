@@ -550,32 +550,6 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
                     mWallpaperControllerLazy.get().setLauncherWallpaperZoom(owner, zoomOut));
         }
 
-        private void onShadeExpansionGesture(MotionEvent event, String reason) {
-            if (!SceneContainerFlag.isEnabled()) {
-                return;
-            }
-            if (!mShadeModeInteractor.get().isDualShade()) {
-                mShadeInteractor.get().expandNotificationsShade(reason, null);
-                return;
-            }
-
-            final DisplayInfo displayInfo = new DisplayInfo();
-            mDisplayTracker.getDisplay(event.getDisplayId()).getDisplayInfo(displayInfo);
-            boolean isLeftSide = event.getX() < displayInfo.logicalWidth / 2f;
-
-            boolean isRtlLayout =
-                    mContext.getResources().getConfiguration().getLayoutDirection()
-                            == View.LAYOUT_DIRECTION_RTL;
-
-            boolean isStartSide = (isLeftSide && !isRtlLayout) || (!isLeftSide && isRtlLayout);
-
-            if (isStartSide) {
-                mShadeInteractor.get().expandNotificationsShade(reason, null);
-            } else {
-                mShadeInteractor.get().expandQuickSettingsShade(reason, null);
-            }
-        }
-
         private boolean verifyCaller(String reason) {
             final int callerId = Binder.getCallingUserHandle().getIdentifier();
             if (callerId != mCurrentBoundedUserId || mLauncherProxy == null) {
@@ -865,6 +839,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         mShadeExpansionTargetDisplayInteractor = shadeExpansionTargetDisplayInteractor;
         mUserTracker = userTracker;
         mPowerInteractor = powerInteractor;
+        mWallpaperControllerLazy = wallpaperControllerLazy;
         mConnectionBackoffAttempts = 0;
         mRecentsComponentName = ComponentName.unflattenFromString(context.getString(
                 com.android.internal.R.string.config_recentsComponentName));
@@ -1072,12 +1047,6 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
     }
 
     public void cleanupAfterDeath() {
-        if (mInputFocusTransferStarted) {
-            mHandler.post(() -> {
-                mInputFocusTransferStarted = false;
-                mShadeViewControllerLazy.get().cancelInputFocusTransfer();
-            });
-        }
         mHandler.post(this::clearLauncherWallpaperZoom);
         mIsPrevServiceCleanedUp = true;
         startConnectionToCurrentUser();

@@ -1784,25 +1784,13 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     }
 
     private boolean isColorizedNotification() {
-        if (NotificationBundleUi.isEnabled()) {
-            return mEntryAdapter != null && mEntryAdapter.isColorized();
-        }
-        NotificationEntry entry = getEntryLegacy();
-        return entry != null
-                && entry.getSbn() != null
-                && entry.getSbn().getNotification().isColorized();
+        return mEntryAdapter != null && mEntryAdapter.isColorized();
     }
 
     private boolean containsCustomNotification() {
-        if (NotificationBundleUi.isEnabled()) {
-            return mEntryAdapter != null
-                    && mEntryAdapter.getSbn() != null
-                    && mEntryAdapter.getSbn().getNotification().isCustomNotification();
-        }
-        NotificationEntry entry = getEntryLegacy();
-        return entry != null
-                && entry.getSbn() != null
-                && entry.getSbn().getNotification().isCustomNotification();
+        return mEntryAdapter != null
+                && mEntryAdapter.getSbn() != null
+                && mEntryAdapter.getSbn().getNotification().isCustomNotification();
     }
 
     public void closeRemoteInput() {
@@ -2269,19 +2257,18 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
             NotificationRebindingTracker notificationRebindingTracker,
             BundleInteractionLogger bundleInteractionLogger,
             NotificationActivityStarter notificationActivityStarter,
+            NotificationUiEligibilityChecker notificationUiEligibilityChecker,
+            Optional<AutomationNotificationBackgroundProvider>
+                    automationNotificationBackgroundProvider,
             AxAppLockerHelper axAppLockerHelper,
             NTForbiddenSwipeDownQSController forbiddenSwipeDownQSController) {
 
-        if (NotificationBundleUi.isEnabled()) {
-            mEntryAdapter = entryAdapter;
-            mIsBundle = entryAdapter instanceof BundleEntryAdapter;
-            if (isBundle()) {
-                // Initial dimensions for the roundable state are set upon construction, which means
-                // we need to re-calculate at the point when we know whether this row is a bundle.
-                updateMaxRadius();
-            }
-        } else {
-            mEntry = (NotificationEntry) entry;
+        mEntryAdapter = entryAdapter;
+        mIsBundle = entryAdapter instanceof BundleEntryAdapter;
+        if (isBundle()) {
+            // Initial dimensions for the roundable state are set upon construction, which means
+            // we need to re-calculate at the point when we know whether this row is a bundle.
+            updateMaxRadius();
         }
 
         mAppName = appName;
@@ -3628,7 +3615,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
                 mPublicLayout.setVisibility(mShowingPublic ? View.VISIBLE : View.INVISIBLE);
                 updateChildrenVisibility();
             }
-            notifyHeightChanged(true);
+            notifyHeightChanged(true, "ENR.setShowingPublic");
         }
     }
 
@@ -4558,14 +4545,9 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     }
 
     public boolean isMediaRow() {
-        if (NotificationBundleUi.isEnabled()) {
-            return mEntryAdapter != null
-                    && mEntryAdapter.getSbn() != null
-                    && mEntryAdapter.getSbn().getNotification().isMediaNotification();
-        }
-        return getEntryLegacy() != null
-                && getEntryLegacy().getSbn() != null
-                && getEntryLegacy().getSbn().getNotification().isMediaNotification();
+        return mEntryAdapter != null
+                && mEntryAdapter.getSbn() != null
+                && mEntryAdapter.getSbn().getNotification().isMediaNotification();
     }
 
     public void setAboveShelf(boolean aboveShelf) {

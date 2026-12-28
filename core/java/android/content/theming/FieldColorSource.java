@@ -41,6 +41,9 @@ public final class FieldColorSource extends ThemeSettingsField<String, String> {
     @Nullable
     @Type
     public String parse(String primitive) {
+        if ("home".equals(primitive) || "lock".equals(primitive)) {
+            return VALUE_HOME_WALLPAPER;
+        }
         return primitive;
     }
 

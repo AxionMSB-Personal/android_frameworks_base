@@ -381,6 +381,12 @@ public class ThemeSettingsManager {
             timestamp = Instant.EPOCH;
         }
 
+        boolean migrated = false;
+        String storedColorSource = json.optString(OVERLAY_COLOR_SOURCE, "");
+        if ("home".equals(storedColorSource) || "lock".equals(storedColorSource)) {
+            migrated = true;
+        }
+
         int themeStyle = parseAndValidate(json, OVERLAY_CATEGORY_THEME_STYLE,
                 ThemeStyle.TONAL_SPOT);
         String colorSource = parseAndValidate(json, OVERLAY_COLOR_SOURCE, VALUE_HOME_WALLPAPER);
@@ -388,8 +394,6 @@ public class ThemeSettingsManager {
         List<Color> seedColors = parseAndValidate(json, OVERLAY_SEED_COLOR_LIST, null);
         Color legacyPrimary = parseAndValidate(json, OVERLAY_CATEGORY_SYSTEM_PALETTE, null);
         Color legacySecondary = parseAndValidate(json, OVERLAY_CATEGORY_ACCENT_COLOR, null);
-
-        boolean migrated = false;
 
         // We don't have a list, we are migrating previous json format
         if (seedColors == null) {

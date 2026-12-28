@@ -1621,9 +1621,9 @@ public class Typeface {
         Typeface tfItalic = create(base, ITALIC);
         Typeface tfItalicBold = create(base, BOLD_ITALIC);
 
-        nativeForceSetStaticFinalField("DEFAULT", tf);
-        nativeForceSetStaticFinalField("DEFAULT_BOLD", tfBold);
-        nativeForceSetStaticFinalField("SANS_SERIF", tf);
+        forceSetStaticTypefaceField("DEFAULT", tf);
+        forceSetStaticTypefaceField("DEFAULT_BOLD", tfBold);
+        forceSetStaticTypefaceField("SANS_SERIF", tf);
 
         changeDefaultFontForTest(
                 Arrays.asList(tf, tfBold, tfItalic, tfItalicBold),
@@ -1663,14 +1663,14 @@ public class Typeface {
                 // Robolectric disables Typeface static initializer and call
                 // loadPreinstalledSystemFontMap to load system font map manually when the class is
                 // loaded.
-                nativeForceSetStaticFinalField("DEFAULT",
+                forceSetStaticTypefaceField("DEFAULT",
                         create(sDefaultTypeface, Typeface.NORMAL));
-                nativeForceSetStaticFinalField("DEFAULT_BOLD",
+                forceSetStaticTypefaceField("DEFAULT_BOLD",
                         create(sDefaultTypeface, Typeface.BOLD));
-                nativeForceSetStaticFinalField("SANS_SERIF",
+                forceSetStaticTypefaceField("SANS_SERIF",
                         create("sans-serif", Typeface.NORMAL));
-                nativeForceSetStaticFinalField("SERIF", create("serif", Typeface.NORMAL));
-                nativeForceSetStaticFinalField("MONOSPACE",
+                forceSetStaticTypefaceField("SERIF", create("serif", Typeface.NORMAL));
+                forceSetStaticTypefaceField("MONOSPACE",
                         create("monospace", Typeface.NORMAL));
             }
 
@@ -1927,6 +1927,84 @@ public class Typeface {
 
     private static native
             @Nullable long[] nativeReadTypefaces(@NonNull ByteBuffer buffer, int position);
+
+    private static Object sUnsafeInstance;
+    private static java.lang.reflect.Method sUnsafePutObject;
+    private static java.lang.reflect.Field sFieldOffset;
+    private static java.lang.reflect.Method sFieldGetOffset;
+    private static boolean sUnsafeInitDone;
+
+    private static synchronized boolean initUnsafeForTypeface() {
+        if (sUnsafeInitDone) {
+            return sUnsafeInstance != null && sUnsafePutObject != null
+                    && (sFieldOffset != null || sFieldGetOffset != null);
+        }
+        sUnsafeInitDone = true;
+        try {
+            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+            try {
+                java.lang.reflect.Method getUnsafe =
+                        unsafeClass.getMethod("getUnsafe");
+                getUnsafe.setAccessible(true);
+                sUnsafeInstance = getUnsafe.invoke(null);
+            } catch (Throwable ignored) {
+            }
+            if (sUnsafeInstance == null) {
+                for (String name : new String[] {"theUnsafe", "THE_ONE"}) {
+                    try {
+                        java.lang.reflect.Field f = unsafeClass.getDeclaredField(name);
+                        f.setAccessible(true);
+                        sUnsafeInstance = f.get(null);
+                        if (sUnsafeInstance != null) break;
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            if (sUnsafeInstance == null) return false;
+            sUnsafePutObject = unsafeClass.getMethod("putObject",
+                    Object.class, long.class, Object.class);
+            try {
+                sFieldOffset = java.lang.reflect.Field.class.getDeclaredField("offset");
+                sFieldOffset.setAccessible(true);
+            } catch (Throwable ignored) {
+            }
+            if (sFieldOffset == null) {
+                try {
+                    sFieldGetOffset = java.lang.reflect.Field.class
+                            .getDeclaredMethod("getOffset");
+                    sFieldGetOffset.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
+            }
+            return sFieldOffset != null || sFieldGetOffset != null;
+        } catch (Throwable t) {
+            Log.e(TAG, "Unable to initialize Unsafe for Typeface", t);
+            return false;
+        }
+    }
+
+    private static void forceSetStaticTypefaceField(String fieldName, Typeface typeface) {
+        try {
+            java.lang.reflect.Field f = Typeface.class.getDeclaredField(fieldName);
+            f.setAccessible(true);
+            try {
+                f.set(null, typeface);
+                return;
+            } catch (IllegalAccessException ignored) {
+                // Final static fields need the Unsafe path below on ART A17.
+            }
+            if (!initUnsafeForTypeface()) {
+                Log.e(TAG, "Unable to set static field " + fieldName);
+                return;
+            }
+            long offset = sFieldOffset != null
+                    ? ((Number) sFieldOffset.get(f)).longValue()
+                    : ((Number) sFieldGetOffset.invoke(f)).longValue();
+            sUnsafePutObject.invoke(sUnsafeInstance, Typeface.class, offset, typeface);
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to replace Typeface." + fieldName, t);
+        }
+    }
 
     private static native void nativeForceSetStaticFinalField(String fieldName, Typeface typeface);
 

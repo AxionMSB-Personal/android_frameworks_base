@@ -21,18 +21,13 @@ import android.content.BroadcastReceiver;
 import com.android.systemui.CoreStartable;
 import com.android.systemui.plugins.VolumeDialog;
 import com.android.systemui.statusbar.policy.ConfigurationController;
-import com.android.systemui.statusbar.policy.DevicePostureController;
-import com.android.systemui.statusbar.policy.DeviceProvisionedController;
-import com.android.systemui.util.settings.SecureSettings;
-import com.android.systemui.util.time.SystemClock;
-import com.android.systemui.axion.volume.AxionVolumeDialogPlugin;
-import com.android.systemui.axion.volume.dagger.AxionVolumeSubcomponentModule;
-import com.android.systemui.volume.CsdWarningDialog;
 import com.android.systemui.volume.VolumeComponent;
 import com.android.systemui.volume.VolumeDialogComponent;
 import com.android.systemui.volume.VolumePanelDialogReceiver;
 import com.android.systemui.volume.VolumeUI;
 import com.android.systemui.volume.dialog.VolumeDialogPlugin;
+import com.android.systemui.axion.volume.AxionVolumeDialogPlugin;
+import com.android.systemui.axion.volume.dagger.AxionVolumeSubcomponentModule;
 import com.android.systemui.volume.dialog.dagger.VolumeDialogPluginComponent;
 import com.android.systemui.volume.dialog.dagger.factory.VolumeDialogPluginComponentFactory;
 import com.android.systemui.volume.panel.dagger.VolumePanelComponent;
@@ -93,60 +88,6 @@ public interface VolumeModule {
     VolumeDialogPluginComponentFactory bindVolumeDialogPluginComponentFactory(
             VolumeDialogPluginComponent.Factory impl);
 
-    /**  */
-    @Provides
-    static VolumeDialog provideVolumeDialog(
-            Lazy<AxionVolumeDialogPlugin> axionVolumeDialogPlugin,
-            Lazy<VolumeDialogPlugin> volumeDialogProvider,
-            Context context,
-            VolumeDialogController volumeDialogController,
-            AccessibilityManagerWrapper accessibilityManagerWrapper,
-            DeviceProvisionedController deviceProvisionedController,
-            ConfigurationController configurationController,
-            MediaOutputDialogManager mediaOutputDialogManager,
-            InteractionJankMonitor interactionJankMonitor,
-            VolumePanelNavigationInteractor volumePanelNavigationInteractor,
-            VolumeNavigator volumeNavigator,
-            CsdWarningDialog.Factory csdFactory,
-            DevicePostureController devicePostureController,
-            VolumePanelFlag volumePanelFlag,
-            DumpManager dumpManager,
-            Lazy<SecureSettings> secureSettings,
-            VibratorHelper vibratorHelper,
-            MSDLPlayer msdlPlayer,
-            SystemClock systemClock,
-            VolumeDialogInteractor interactor) {
-        final boolean useAxionVolumeDialog = true;
-        if (useAxionVolumeDialog) {
-            return axionVolumeDialogPlugin.get();
-        } else if (Flags.volumeRedesign()) {
-            return volumeDialogProvider.get();
-        } else {
-            VolumeDialogImpl impl = new VolumeDialogImpl(
-                    context,
-                    volumeDialogController,
-                    accessibilityManagerWrapper,
-                    deviceProvisionedController,
-                    configurationController,
-                    mediaOutputDialogManager,
-                    interactionJankMonitor,
-                    volumePanelNavigationInteractor,
-                    volumeNavigator,
-                    true, /* should listen for jank */
-                    csdFactory,
-                    devicePostureController,
-                    Looper.getMainLooper(),
-                    volumePanelFlag,
-                    dumpManager,
-                    secureSettings,
-                    vibratorHelper,
-                    msdlPlayer,
-                    systemClock,
-                    interactor);
-            impl.setStreamImportant(AudioManager.STREAM_SYSTEM, false);
-            impl.setAutomute(true);
-            impl.setSilentMode(false);
-            return impl;
-        }
-    }
+    @Binds
+    VolumeDialog bindVolumeDialog(AxionVolumeDialogPlugin impl);
 }

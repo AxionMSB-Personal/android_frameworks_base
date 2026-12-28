@@ -1630,6 +1630,7 @@ public class KeyguardViewMediator implements CoreStartable,
     private final Lazy<WindowManagerLockscreenVisibilityManager> mWmLockscreenVisibilityManager;
 
     private WindowManagerOcclusionManager mWmOcclusionManager;
+    private final NTForbiddenSwipeDownQSController mForbiddenSwipeDownQSController;
     private final Optional<UiLatencyStatsManager> mUiLatencyStatsManager;
 
     /**
@@ -1688,7 +1689,8 @@ public class KeyguardViewMediator implements CoreStartable,
             Lazy<CommunalSettingsInteractor> communalSettingsInteractor,
             WindowManagerOcclusionManager wmOcclusionManager,
             Optional<UiLatencyStatsManager> uiLatencyStatsManager,
-            Lazy<SceneInteractor> sceneInteractor) {
+            Lazy<SceneInteractor> sceneInteractor,
+            NTForbiddenSwipeDownQSController ntForbiddenSwipeDownQSController) {
         mContext = context;
         mUserTracker = userTracker;
         mFalsingCollector = falsingCollector;
@@ -1770,6 +1772,7 @@ public class KeyguardViewMediator implements CoreStartable,
         mShowKeyguardWakeLock.setReferenceCounted(false);
 
         mWmOcclusionManager = wmOcclusionManager;
+        mForbiddenSwipeDownQSController = ntForbiddenSwipeDownQSController;
         mUiLatencyStatsManager = uiLatencyStatsManager;
     }
 

@@ -67,6 +67,7 @@ public abstract class ClockRegistryModule {
                 new AxClockProvider(
                         layoutInflater,
                         resources,
+                        false /* clockReactiveVariants */,
                         vibrator
                 ),
                 context.getString(R.string.lockscreen_clock_id_fallback),

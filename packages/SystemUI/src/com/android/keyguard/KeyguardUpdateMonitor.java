@@ -2323,7 +2323,9 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
             Provider<CommunalSceneInteractor> communalSceneInteractor,
             Provider<KeyguardServiceShowLockscreenInteractor>
                     keyguardServiceShowLockscreenInteractor,
-            Provider<DeviceUnlockedInteractor> deviceUnlockedInteractor) {
+            Provider<DeviceUnlockedInteractor> deviceUnlockedInteractor,
+            QuickLookClient quickLookClient,
+            Provider<DozeParameters> dozeParameters) {
         mContext = context;
         mSubscriptionManager = subscriptionManager;
         mUserTracker = userTracker;
@@ -2378,6 +2380,8 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
         mCommunalSceneInteractor = communalSceneInteractor;
         mKeyguardServiceShowLockscreenInteractor = keyguardServiceShowLockscreenInteractor;
         mDeviceUnlockedInteractor = deviceUnlockedInteractor;
+        mQuickLookClient = quickLookClient;
+        mDozeParameters = dozeParameters;
 
         mHandler = new Handler(mainLooper) {
             @Override

@@ -13214,7 +13214,6 @@ public class NotificationManagerService extends SystemService {
                 || !mPackageManagerInternal.isSameApp(pkg, 0L, uid, userId)) {
             throw new SecurityException("Package " + pkg + " is not owned by uid " + uid);
         }
-        throw new SecurityException("Package " + pkg + " is not owned by uid " + uid);
     }
 
     private boolean isCallerSameApp(String pkg, int uid, int userId) {

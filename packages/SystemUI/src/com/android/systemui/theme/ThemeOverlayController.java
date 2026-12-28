@@ -762,12 +762,31 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             List<Pair<String, DynamicColor>> colors) {
         colors.forEach(p -> {
             String prefix = "android:color/system_" + p.first;
+            int lightOriginal = p.second.getArgb(mLightColorScheme.getMaterialScheme());
+            int darkOriginal = p.second.getArgb(mDarkColorScheme.getMaterialScheme());
 
             overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
-                    p.second.getArgb(mLightColorScheme.getMaterialScheme()), null);
+                    boostChroma(lightOriginal), null);
             overlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
-                    p.second.getArgb(mDarkColorScheme.getMaterialScheme()), null);
+                    boostChroma(darkOriginal), null);
         });
+    }
+
+    private int boostChroma(int argb) {
+        Cam cam = Cam.fromInt(argb);
+
+        final float chromaBoost = (float) mChromaBoost;
+
+        float boostedChroma = cam.getChroma() * (1f + chromaBoost / 100f);
+        boostedChroma = Math.min(boostedChroma, 150f);
+
+        int boosted = ColorUtils.CAMToColor(
+                cam.getHue(),
+                boostedChroma,
+                cam.getJ()
+        );
+
+        return ColorUtils.setAlphaComponent(boosted, Color.alpha(argb));
     }
 
     /**

@@ -4767,6 +4767,9 @@
                 android:protectionLevel="signature|installer" />
     <uses-permission android:name="android.permission.MANAGE_ENHANCED_CONFIRMATION_STATES" />
 
+    <!-- Required by system_server (OmniJawsClientService) to read the weather provider. -->
+    <uses-permission android:name="org.omnirom.omnijaws.READ_WEATHER" />
+
     <!-- Allows an application to modify the device's advanced protection mode status, and query
          the list of enabled features
         @SystemApi

@@ -523,7 +523,7 @@ public class NotificationShadeWindowControllerImpl
         if (state.bouncerShowing
                 || (state.isKeyguardShowingAndNotOccluded() && !dreamShowingAndRotationAllowed)
                 || state.dozing) {
-            if (shouldEnableKeyguardScreenRotation()) {
+            if (shouldUseKeyguardUserOrientation()) {
                 mLpChanged.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_USER;
             } else {
                 mLpChanged.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_NOSENSOR;

@@ -32,6 +32,13 @@ import com.android.systemui.shared.recents.model.Task;
  */
 interface ISystemUiProxy {
 
+    /** Axion wallpaper zoom owner id matching WallpaperZoomOwner.APP_ZOOM. */
+    const int WP_ZOOM_APP_ZOOM = 4;
+
+    oneway void forceStopPackage(String packageName, int userId) = 64;
+
+    oneway void setLauncherWallpaperZoom(int owner, float zoomOut) = 65;
+
     /**
      * Begins screen pinning on the provided {@param taskId}.
      */

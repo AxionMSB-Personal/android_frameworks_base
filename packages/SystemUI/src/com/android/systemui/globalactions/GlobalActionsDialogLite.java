@@ -110,6 +110,7 @@ import android.widget.ListPopupWindow;
 import android.widget.TextView;
 import android.window.BackEvent;
 import android.window.OnBackAnimationCallback;
+import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import androidx.annotation.NonNull;
@@ -302,6 +303,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     @NonNull
     private final PowerManager mPowerManager;
     @NonNull
+    private final PrimaryBouncerInteractor mPrimaryBouncerInteractor;
+    @NonNull
     private final BroadcastSender mBroadcastSender;
     @NonNull
     private final ActionsDialogLiteDelegate.Factory mDelegateFactory;
@@ -368,9 +371,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     private int mSmallestScreenWidthDp;
     private int mOrientation;
     private final ControlsComponent mControlsComponent;
-    private final Lazy<DisplayWindowPropertiesRepository> mDisplayWindowPropertiesRepositoryLazy;
-    private final PowerManager mPowerManager;
-    private final PrimaryBouncerInteractor mPrimaryBouncerInteractor;
     private int mGlobalActionDialogTimeout;
     /**
      * Latch used in testing to wait for the delegate to be dismissed. This will be unset after it
@@ -481,6 +481,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             @NonNull BroadcastSender broadcastSender,
             @ShadeDisplayAware @NonNull EmergencyAffordanceManager emergencyAffordanceManager,
             @ShadeDisplayAware @NonNull ScreenshotHelper screenshotHelper,
+            @NonNull PrimaryBouncerInteractor primaryBouncerInteractor,
             @NonNull ActionsDialogLiteDelegate.Factory delegateFactory) {
         mContext = context;
         mWindowManagerFuncs = windowManagerFuncs;
@@ -515,6 +516,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mInteractor = interactor;
         mDisplayWindowPropertiesRepositoryLazy = displayWindowPropertiesRepository;
         mPowerManager = powerManager;
+        mPrimaryBouncerInteractor = primaryBouncerInteractor;
         mPackageManager = packageManager;
         mDelegateFactory = delegateFactory;
         mTranslucentPowerMenu =
@@ -703,15 +705,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
         dialog.getWindow().setAttributes(attrs);
         // Don't acquire soft keyboard focus, to avoid destroying state when capturing bugreports
-        mDialog.getWindow().addFlags(FLAG_ALT_FOCUSABLE_IM);
-        AxWindowBlurController.applyBlurBehind(mDialog.getWindow(), mContext);
+        dialog.getWindow().addFlags(FLAG_ALT_FOCUSABLE_IM);
+        AxWindowBlurController.applyBlurBehind(dialog.getWindow(), mContext);
 
         mUserTracker.addCallback(mOnUserSwitched, mBackgroundExecutor);
-        if (controller != null && !AxWindowBlurController.supportsBlur()) {
-            mDialogTransitionAnimator.show(mDialog, controller);
-        } else {
-            mDialog.show();
-        }
+        mDelegate.show(expandable);
         mWindowManagerFuncs.onGlobalActionsShown();
 
         rescheduleBurnInTimeout(mGlobalActionDialogTimeout);
@@ -770,10 +768,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
     }
 
-    private boolean shouldShowRestartSubmenu() {
-        return PowerMenuUtils.isAdvancedRestartPossible(mContext);
-    }
-
     @VisibleForTesting
     String[] getRestartActions() {
         return mResources.getStringArray(
@@ -812,6 +806,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         ShutDownAction shutdownAction = new ShutDownAction();
         RestartAction restartAction = new RestartAction();
         RestartSystemAction sysAction = new RestartSystemAction();
+        RestartSystemUIAction sysuiAction = new RestartSystemUIAction();
         RestartRecoveryAction recAction = new RestartRecoveryAction();
         RestartBootloaderAction blAction = new RestartBootloaderAction();
         RestartDownloadAction dlAction = new RestartDownloadAction();
@@ -1081,6 +1076,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         return mIsTv;
     }
 
+    private boolean checkShouldPowerOffVerify() {
+        boolean enabled = mSecureSettings.getIntForUser(
+                "power_off_verify", 0, UserHandle.USER_CURRENT) == 1;
+        boolean keyguardShowing = mKeyguardStateController.isShowing();
+        boolean isSecure = mKeyguardStateController.isMethodSecure();
+        return enabled && keyguardShowing && isSecure;
+    }
+
     private final class PowerOptionsAction extends SinglePressAction {
         private PowerOptionsAction() {
             super(com.android.systemui.res.R.drawable.ic_settings_power,
@@ -1294,6 +1297,30 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             } else {
                 mWindowManagerFuncs.reboot(false, null);
             }
+        }
+    }
+
+    private final class RestartSystemUIAction extends SinglePressAction {
+        private RestartSystemUIAction() {
+            super(com.android.systemui.res.R.drawable.ic_restart_systemui,
+                    com.android.systemui.res.R.string.global_action_restart_systemui);
+        }
+
+        @Override
+        public boolean showDuringKeyguard() {
+            return true;
+        }
+
+        @Override
+        public boolean showBeforeProvisioning() {
+            return true;
+        }
+
+        @Override
+        public void onPress() {
+            // Dismiss global actions before restarting SystemUI so the dialog doesn't come back.
+            mWindowManagerFuncs.onGlobalActionsHidden();
+            Process.killProcess(Process.myPid());
         }
     }
 
@@ -2420,13 +2447,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 messageView.setText(mMessageResId);
             }
 
-            if (QsInCompose.isEnabled()) {
-                int textAndIconColor = context.getColor(R.color.materialColorOnSurface);
-                messageView.setTextColor(textAndIconColor);
-                mIconView.setBackgroundTintList(context.getColorStateList(
-                        R.color.materialColorSurfaceContainerHighest));
-                mIconView.setImageTintList(ColorStateList.valueOf(textAndIconColor));
-            }
+            int textAndIconColor = context.getColor(R.color.materialColorOnSurface);
+            messageView.setTextColor(textAndIconColor);
+            mIconView.setBackgroundTintList(context.getColorStateList(
+                    R.color.materialColorSurfaceContainerHighest));
+            mIconView.setImageTintList(ColorStateList.valueOf(textAndIconColor));
 
             return v;
         }
@@ -3261,11 +3286,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
             if (mBackgroundDrawable == null) {
                 mBackgroundDrawable = new ScrimDrawable();
-                mScrimAlpha = 1.0f;
             }
-            if (QsInCompose.isEnabled()) {
-                View v = findViewById(R.id.list);
-                v.setBackgroundTintList(AxBlurColors.surfaceContainerTintList(getContext()));
+            View listView = dialog.findViewById(R.id.list);
+            if (listView != null) {
+                listView.setBackgroundTintList(
+                        AxBlurColors.surfaceContainerTintList(dialog.getContext()));
             }
             // If user entered from the lock screen and smart lock was enabled, disable it
             int user = mSelectedUserInteractor.getSelectedUserId();
@@ -3316,8 +3341,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
 
         @Override
-        protected void start() {
-            AxWindowBlurController.applyBlurBehind(getWindow(), mContext);
+        public void onStart(@NonNull SystemUIDialog dialog) {
+            AxWindowBlurController.applyBlurBehind(dialog.getWindow(), mContext);
             mGlobalActionsLayout.updateList();
             mLightBarController.setGlobalActionsVisible(true);
 
@@ -3453,22 +3478,15 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 animator.setDuration(resources.getInteger(R.integer.config_activityShortDur));
             }
 
-            Window window = getWindow();
-            int rotation = window.getWindowManager().getDefaultDisplay().getRotation();
-            boolean blurSupported = AxWindowBlurController.supportsBlur();
+            Window window = dialog.getWindow();
+            final int rotation = dialog.getContext().getDisplay().getRotation();
 
             animator.addUpdateListener(valueAnimator -> {
                 float progress = (float) valueAnimator.getAnimatedValue();
 
                 float alpha = isEnter ? progress : 1 - progress;
-                if (blurSupported) {
-                    mGlobalActionsLayout.setAlpha(1f);
-                    setListContentAlpha(alpha);
-                } else {
-                    mGlobalActionsLayout.setAlpha(alpha);
-                }
-                mScrimView.setAlpha(alpha);
-                window.setDimAmount(mWindowDimAmount * alpha);
+                mGlobalActionsLayout.setAlpha(alpha);
+                window.setDimAmount(mInitialWindowDimAmount * alpha);
 
                 // TODO(b/213872558): Support devices that don't have their power button on the
                 // right.
@@ -3501,6 +3519,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
                 @Override
                 public void onAnimationEnd(Animator animation) {
+                    mGlobalActionsLayout.setLayerType(mPreviousLayerType, null);
                     if (then != null) {
                         then.run();
                     }
@@ -3537,7 +3556,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             mAdapter.setShowingRestartOptions(false);
             dismissOverflow();
             dismissPowerOptions();
-            resetMenuTransition();
+            dismissRestartOptions();
             dismissUsers();
             mTopUiController.setRequestTopUi(false, TAG);
         }
@@ -3555,61 +3574,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
 
         private boolean dismissRestartOptions() {
-            if (!mShowingRestartOptions) {
+            if (!mAdapter.isShowingRestartOptions()) {
                 return false;
             }
-            mShowingRestartOptions = false;
-            animateMenuChange(mAdapter, -getMenuTransitionOffset());
-            return true;
-        }
-
-        private float getMenuTransitionOffset() {
-            float offset = mGlobalActionsLayout.getAnimationOffsetX();
-            return mGlobalActionsLayout.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
-                    ? -offset
-                    : offset;
-        }
-
-        private void animateMenuChange(MultiListAdapter adapter, float startTranslationX) {
-            resetMenuTransition();
-            mGlobalActionsLayout.setAdapter(adapter);
+            mAdapter.setShowingRestartOptions(false);
             mGlobalActionsLayout.updateList();
-
-            ViewGroup list = findViewById(R.id.list);
-            if (list == null) {
-                return;
-            }
-            int duration = getContext().getResources().getInteger(
-                    R.integer.config_activityShortDur);
-            list.setTranslationX(startTranslationX);
-            list.animate()
-                    .translationX(0f)
-                    .setDuration(duration)
-                    .setInterpolator(Interpolators.STANDARD)
-                    .start();
-            for (int i = 0; i < list.getChildCount(); i++) {
-                View child = list.getChildAt(i);
-                child.setAlpha(0f);
-                child.animate()
-                        .alpha(1f)
-                        .setDuration(duration)
-                        .setInterpolator(Interpolators.STANDARD)
-                        .start();
-            }
-        }
-
-        private void resetMenuTransition() {
-            ViewGroup list = findViewById(R.id.list);
-            if (list == null) {
-                return;
-            }
-            list.animate().cancel();
-            list.setTranslationX(0f);
-            for (int i = 0; i < list.getChildCount(); i++) {
-                View child = list.getChildAt(i);
-                child.animate().cancel();
-                child.setAlpha(1f);
-            }
+            return true;
         }
 
         private void dismissUsers() {

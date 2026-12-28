@@ -867,6 +867,20 @@ public class FrameworkServicesModule {
     @Provides
     @Singleton
     @Nullable
+    static IUsbManager provideIUsbManager() {
+        return IUsbManager.Stub.asInterface(ServiceManager.getService(Context.USB_SERVICE));
+    }
+
+    @Provides
+    @Singleton
+    @Nullable
+    static IPeopleManager provideIPeopleManager() {
+        return IPeopleManager.Stub.asInterface(ServiceManager.getService(Context.PEOPLE_SERVICE));
+    }
+
+    @Provides
+    @Singleton
+    @Nullable
     static AxSandboxManager provideAxSandboxManager(Context context) {
         return context.getSystemService(AxSandboxManager.class);
     }

@@ -127,6 +127,9 @@ public class ExpandableNotificationRowController implements NotifViewController 
     private final EntryAdapterFactory mEntryAdapterFactory;
     private final WindowRootViewBlurInteractor mWindowRootViewBlurInteractor;
     private final NotificationActivityStarter mNotificationActivityStarter;
+    private final NotificationUiEligibilityChecker mNotificationUiEligibilityChecker;
+    private final Optional<AutomationNotificationBackgroundProvider>
+            mAutomationNotificationBackgroundProvider;
     private final AxAppLockerHelper mAxAppLockerHelper;
     private final NTForbiddenSwipeDownQSController mForbiddenSwipeDownQSController;
     private final Context mContext;
@@ -295,6 +298,9 @@ public class ExpandableNotificationRowController implements NotifViewController 
             WindowRootViewBlurInteractor windowRootViewBlurInteractor,
             BundleInteractionLogger bundleInteractionLogger,
             NotificationActivityStarter notificationActivityStarter,
+            NotificationUiEligibilityChecker notificationUiEligibilityChecker,
+            Optional<AutomationNotificationBackgroundProvider>
+                    automationNotificationBackgroundProvider,
             AxAppLockerHelper axAppLockerHelper,
             NTForbiddenSwipeDownQSController forbiddenSwipeDownQSController) {
         mView = view;
@@ -335,6 +341,8 @@ public class ExpandableNotificationRowController implements NotifViewController 
         mWindowRootViewBlurInteractor = windowRootViewBlurInteractor;
         mBundleInteractionLogger = bundleInteractionLogger;
         mNotificationActivityStarter = notificationActivityStarter;
+        mNotificationUiEligibilityChecker = notificationUiEligibilityChecker;
+        mAutomationNotificationBackgroundProvider = automationNotificationBackgroundProvider;
         mAxAppLockerHelper = axAppLockerHelper;
         mForbiddenSwipeDownQSController = forbiddenSwipeDownQSController;
     }
@@ -401,6 +409,8 @@ public class ExpandableNotificationRowController implements NotifViewController 
                 mNotificationRebindingTracker,
                 mBundleInteractionLogger,
                 mNotificationActivityStarter,
+                mNotificationUiEligibilityChecker,
+                mAutomationNotificationBackgroundProvider,
                 mAxAppLockerHelper,
                 mForbiddenSwipeDownQSController
         );

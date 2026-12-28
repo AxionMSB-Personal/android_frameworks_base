@@ -22,6 +22,7 @@ import static com.google.common.base.Preconditions.checkArgument;
 
 import android.annotation.NonNull;
 import android.content.Context;
+import android.view.Display;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
@@ -513,13 +514,13 @@ public class StatusBarIconControllerImpl implements Tunable,
     @Override
     public void onDensityOrFontScaleChanged() {
         StatusBarConnectedDisplays.assertInLegacyMode();
-        refreshIconGroups();
+        refreshIconGroups(Display.DEFAULT_DISPLAY);
     }
 
     @Override
     public void onThemeChanged() {
         StatusBarConnectedDisplays.assertInLegacyMode();
-        refreshIconGroups();
+        refreshIconGroups(Display.DEFAULT_DISPLAY);
     }
 
     private String createExternalSlotName(String slot) {

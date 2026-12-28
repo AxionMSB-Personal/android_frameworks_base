@@ -210,6 +210,7 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
             LaunchFullScreenIntentProvider launchFullScreenIntentProvider,
             PowerInteractor powerInteractor,
             UserTracker userTracker,
+            FrameworkStatsLogWrapper frameworkStatsLogWrapper,
             AxAppLockerHelper axAppLockerHelper) {
         mContext = context;
         mContextInteractor = contextInteractor;
@@ -246,6 +247,7 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
         mNotificationAnimationProvider = notificationAnimationProvider;
         mPowerInteractor = powerInteractor;
         mUserTracker = userTracker;
+        mFrameworkStatsLogWrapper = frameworkStatsLogWrapper;
         mAxAppLockerHelper = axAppLockerHelper;
 
         launchFullScreenIntentProvider.registerListener(entry -> launchFullScreenIntent(entry));
@@ -314,11 +316,7 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
     private void openLockedShadeForAppLockedNotification(
             NotificationEntry entry,
             ExpandableNotificationRow row) {
-        if (NotificationBundleUi.isEnabled()) {
-            mPresenter.onExpandClicked(row, row.getEntryAdapter(), true);
-        } else {
-            mPresenter.onExpandClicked(entry, row, true);
-        }
+        mPresenter.onExpandClicked(row, row.getEntryAdapter(), true);
     }
 
     private void performActionAfterKeyguardDismissed(NotificationEntry entry,

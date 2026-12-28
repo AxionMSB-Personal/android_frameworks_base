@@ -21,9 +21,9 @@ import androidx.annotation.DrawableRes
 import com.android.systemui.res.R
 
 enum class AxionRingerMode(@DrawableRes val iconRes: Int, val label: String) {
-    NORMAL(R.drawable.ic_volume_ringer, "Ring"),
-    VIBRATE(R.drawable.ic_volume_ringer_vibrate, "Vibrate"),
-    SILENT(R.drawable.ic_volume_ringer_mute, "Silent")
+    NORMAL(R.drawable.ic_notifications_active, "Ring"),
+    VIBRATE(R.drawable.ic_mobile_vibrate, "Vibrate"),
+    SILENT(R.drawable.ic_notifications_off, "Silent")
 }
 
 data class AxionVolumeDialogState(
@@ -96,8 +96,8 @@ enum class AxionStreamInfo(
     RING(
         streamType = AudioManager.STREAM_RING,
         label = "Ring",
-        iconRes = R.drawable.ic_ring_volume,
-        mutedIconRes = R.drawable.ic_ring_volume_off,
+        iconRes = R.drawable.ic_notifications_active,
+        mutedIconRes = R.drawable.ic_notifications_off,
     ),
     ALARM(
         streamType = AudioManager.STREAM_ALARM,
@@ -114,8 +114,8 @@ enum class AxionStreamInfo(
     NOTIFICATION(
         streamType = AudioManager.STREAM_NOTIFICATION,
         label = "Notification",
-        iconRes = R.drawable.ic_volume_ringer,
-        mutedIconRes = R.drawable.ic_volume_ringer_mute,
+        iconRes = R.drawable.ic_notifications_active,
+        mutedIconRes = R.drawable.ic_notifications_off,
     ),
     BLUETOOTH_SCO(
         streamType = AudioManager.STREAM_BLUETOOTH_SCO,

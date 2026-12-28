@@ -86,7 +86,7 @@ public class NotificationInlineImageResolver implements ImageResolver {
      * @return True if has its internal cache, false otherwise.
      */
     public boolean hasCache() {
-        return false;
+        return mImageCache != null && !isLowRam();
     }
 
     private boolean isLowRam() {
@@ -104,13 +104,13 @@ public class NotificationInlineImageResolver implements ImageResolver {
     @VisibleForTesting
     protected int getMaxImageWidth() {
         return mContext.getResources().getDimensionPixelSize(
-            R.dimen.notification_custom_view_max_image_width_low_ram);
+            R.dimen.notification_custom_view_max_image_width);
     }
 
     @VisibleForTesting
     protected int getMaxImageHeight() {
         return mContext.getResources().getDimensionPixelSize(
-            R.dimen.notification_custom_view_max_image_height_low_ram);
+            R.dimen.messaging_image_max_height);
     }
 
     /**

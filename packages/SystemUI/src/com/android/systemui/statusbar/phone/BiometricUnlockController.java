@@ -325,7 +325,9 @@ public class BiometricUnlockController extends KeyguardUpdateMonitorCallback imp
             JavaAdapter javaAdapter,
             KeyguardTransitionInteractor keyguardTransitionInteractor,
             Lazy<SecureLockDeviceInteractor> secureLockDeviceInteractor,
-            Lazy<SceneInteractor> sceneInteractorLazy
+            Lazy<SceneInteractor> sceneInteractorLazy,
+            AmbientDisplayConfiguration ambientDisplayConfiguration,
+            Lazy<DozeServiceHost> dozeServiceHost
     ) {
         mPowerManager = powerManager;
         mUpdateMonitor = keyguardUpdateMonitor;

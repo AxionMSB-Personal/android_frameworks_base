@@ -53,6 +53,8 @@ import java.util.function.Consumer;
  */
 public class NotificationIconContainer extends ViewGroup {
     private static final String TAG = "NotifIconContainer";
+    private String mIconAlignment = ClockSettingsRepository.ALIGNMENT_CENTER;
+    private ClockSettingsRepository.ClockLayoutAlignmentListener mClockAlignmentListener;
     private static final int NO_VALUE = Integer.MIN_VALUE;
     private static final boolean DEBUG = false;
     private static final boolean DEBUG_OVERFLOW = false;

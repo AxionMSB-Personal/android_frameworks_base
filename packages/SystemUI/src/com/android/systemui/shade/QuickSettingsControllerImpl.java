@@ -1766,6 +1766,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     /** handles touches in Qs panel area */
     boolean handleTouch(MotionEvent event, boolean isFullyCollapsed,
             boolean isShadeOrQsHeightAnimationRunning) {
+        boolean isSwipeDisabled = mForbiddenSwipeDownQSController.getForbiddenSwipeDownQS();
         if (isTrackpadThreeFingerSwipe(event)) {
             return false;
         }
@@ -1774,7 +1775,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             return false;
         }
         boolean isInStatusBar = event.getY(event.getActionIndex()) < mStatusBarMinHeight;
-        if (isInStatusBar) {
+        if (isInStatusBar && !isSwipeDisabled) {
             if (Flags.statusBarLongPressGestureDetectorPerDisplay()) {
                 int shadeDisplayId = mShadeDisplaysInteractorLazy.get().getDisplayId().getValue();
                 ReferenceSysUIDisplaySubcomponent displaySubcomponent =
@@ -2224,7 +2225,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         }
     }
 
-    private void maybeResetEarlyExpansion() {
+    private void resetEarlyExpansion() {
         if (QSComposeFragment.isEnabled()) {
             updateQsState();
             if (AxQsMediaPolicy.useStockQsMediaHost) {

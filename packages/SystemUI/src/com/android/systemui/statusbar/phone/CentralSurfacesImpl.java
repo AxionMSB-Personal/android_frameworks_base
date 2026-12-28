@@ -90,6 +90,7 @@ import com.android.internal.logging.UiEventLogger;
 import com.android.internal.logging.UiEventLoggerImpl;
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
 import com.android.internal.statusbar.IStatusBarService;
+import com.android.internal.statusbar.RegisterStatusBarResult;
 import com.android.keyguard.AuthKeyguardMessageArea;
 import com.android.keyguard.KeyguardUpdateMonitor;
 import com.android.keyguard.KeyguardUpdateMonitorCallback;
@@ -144,8 +145,6 @@ import com.android.systemui.plugins.PluginManager;
 import com.android.systemui.plugins.qs.QS;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
 import com.android.systemui.power.domain.interactor.PowerInteractor;
-import com.android.systemui.qs.QSFragmentLegacy;
-import com.android.systemui.qs.QSPanelController;
 import com.android.systemui.qs.ax.fragment.AxQsFragmentCompose;
 import com.android.systemui.qs.composefragment.QSFragmentCompose;
 import com.android.systemui.res.R;
@@ -193,7 +192,6 @@ import com.android.systemui.statusbar.notification.stack.NotificationStackScroll
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayoutController;
 import com.android.systemui.statusbar.phone.dagger.StatusBarPhoneModule;
 import com.android.systemui.statusbar.policy.BatteryController;
-import com.android.systemui.statusbar.policy.BrightnessMirrorController;
 import com.android.systemui.statusbar.policy.BurnInProtectionController;
 import com.android.systemui.statusbar.policy.ConfigurationController;
 import com.android.systemui.statusbar.policy.ConfigurationController.ConfigurationListener;
@@ -623,7 +621,8 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
             QuickAccessWalletController walletController,
             WindowManager windowManager,
             WindowManagerProvider windowManagerProvider,
-            SessionTracker sessionTracker
+            SessionTracker sessionTracker,
+            BurnInProtectionController burnInProtectionController
     ) {
         mContext = context;
         mNotificationsController = notificationsController;
@@ -982,38 +981,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
                 mShadeExpansionStateManager.addExpansionListener(mWakeUpCoordinator);
         mWakeUpCoordinator.onPanelExpansionChanged(currentState);
 
-        // When the StatusBarConnectedDisplays flag is enabled, all this logic will be done in
-        // StatusBarOrchestrator.
-        if (!StatusBarConnectedDisplays.isEnabled()) {
-            // Allow plugins to reference DarkIconDispatcher and StatusBarStateController
-            mPluginDependencyProvider.allowPluginDependency(DarkIconDispatcher.class);
-            mPluginDependencyProvider.allowPluginDependency(StatusBarStateController.class);
-
-            // Set up CollapsedStatusBarFragment and PhoneStatusBarView
-            mStatusBarInitializer.setStatusBarViewUpdatedListener(
-                    (statusBarViewController, statusBarTransitions) -> {
-
-                        mPhoneStatusBarViewController = statusBarViewController;
-                        mStatusBarTransitions = statusBarTransitions;
-                        getNotificationShadeWindowViewController()
-                                .setStatusBarViewController(mPhoneStatusBarViewController);
-                        // Ensure we re-propagate panel expansion values to the panel controller and
-                        // any listeners it may have, such as PanelBar. This will also ensure we
-                        // re-display the notification panel if necessary (for example, if
-                        // a heads-up notification was being displayed and should continue being
-                        // displayed).
-                        mShadeSurface.updateExpansionAndVisibility();
-                        setBouncerShowingForStatusBarComponents(mBouncerShowing);
-                        checkBarModes();
-                        mBurnInProtectionController.setPhoneStatusBarView(mPhoneStatusBarViewController.getPhoneStatusBarView());
-                    });
-        }
-        if (!StatusBarRootModernization.isEnabled() && !StatusBarConnectedDisplays.isEnabled()) {
-            // When the flag is on, we register the fragment as a core startable and this is not
-            // needed
-            mStatusBarInitializer.initializeStatusBar();
-        }
-
         mShadeTouchableRegionManager.setup(getNotificationShadeWindowView());
 
         mAmbientIndicationContainer = getNotificationShadeWindowView().findViewById(
@@ -1216,15 +1183,9 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
     }
 
     protected QS createDefaultQSFragment() {
-        Class<? extends QS> klass;
-        if (QSComposeFragment.isEnabled()) {
-            klass = AxQsFragmentCompose.class;
-        } else {
-            klass = QSFragmentLegacy.class;
-        }
         return mFragmentService
                 .getFragmentHostManager(getNotificationShadeWindowView())
-                .create(QSFragmentCompose.class);
+                .create(AxQsFragmentCompose.class);
     }
 
     private void setUpPresenter() {
@@ -1814,7 +1775,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
 
     private void updatePanelExpansionForKeyguard() {
         if (mState == StatusBarState.KEYGUARD && mBiometricUnlockController.getMode()
-                != BiometricUnlockController.MODE_WAKE_AND_UNLOCK && !mBouncerShowing) {
+                != BiometricUnlockController.MODE_WAKE_AND_DISMISS && !mBouncerShowing) {
             AxAmbientStateEx axAmbientStateEx = Dependency.get(AxAmbientStateEx.class);
             if (axAmbientStateEx.getIgnoreExpandShadeForKeyguard()) {
                 axAmbientStateEx.setIgnoreExpandShadeForKeyguard(false);

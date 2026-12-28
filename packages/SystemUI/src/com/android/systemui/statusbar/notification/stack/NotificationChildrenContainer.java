@@ -373,7 +373,7 @@ public class NotificationChildrenContainer extends ViewGroup
             row.setAxBlurAlphaSource(mAxBlurAlphaSource);
         }
         row.setAxBlurTransitionVisible(mContainingNotification.isAxBlurTransitionVisible());
-        row.setUserLocked(mUserLocked);
+        row.setUserSwipingToExpandRow(mIsUserSwipingToExpandRow);
         row.setDozing(mContainingNotification.isNotificationDozing());
 
         View divider = inflateDivider();

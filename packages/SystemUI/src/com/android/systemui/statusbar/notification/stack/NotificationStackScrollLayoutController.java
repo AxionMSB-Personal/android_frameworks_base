@@ -1017,10 +1017,10 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             if (visible) {
                 mView.generateAddAnimation(mediaContainer, false /*fromMoreCard */);
                 addOneShotPreDrawListener(
-                        () -> mView.onChildHeightChanged(mediaContainer, false));
+                        () -> mView.onChildHeightChanged(mediaContainer, false, "NSSLC.onKeyguardMediaContainer"));
             } else {
                 mView.generateRemoveAnimation(mediaContainer);
-                mView.onChildHeightChanged(mediaContainer, false);
+                mView.onChildHeightChanged(mediaContainer, false, "NSSLC.onKeyguardMediaContainer");
             }
             return kotlin.Unit.INSTANCE;
         });

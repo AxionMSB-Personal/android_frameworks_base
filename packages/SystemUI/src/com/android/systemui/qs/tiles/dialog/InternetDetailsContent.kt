@@ -60,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.compose.theme.PlatformTheme
+import com.android.systemui.compose.ComposeInitializer
 import com.android.settingslib.R as SettingsLibR
 
 /**
@@ -151,6 +152,34 @@ fun InternetDetailsContent(viewModel: InternetDetailsViewModel, onContentReady: 
             viewModel.internetDetailsContentManager.unBind()
         },
     )
+}
+
+fun setupExtrasComposeView(
+    rootView: View,
+    composeView: ComposeView,
+    viewModel: InternetTileExtrasViewModel,
+    canConfigMobileData: Boolean,
+    canConfigWifi: Boolean,
+) {
+    ComposeInitializer.onAttachedToWindow(rootView)
+    composeView.setContent {
+        PlatformTheme {
+            InternetDialogExtras(viewModel, canConfigMobileData, canConfigWifi)
+        }
+    }
+}
+
+@Composable
+fun InternetDialogExtras(
+    viewModel: InternetTileExtrasViewModel,
+    canConfigMobileData: Boolean,
+    canConfigWifi: Boolean,
+) {
+    DisposableEffect(viewModel) {
+        viewModel.start()
+        onDispose { viewModel.stop() }
+    }
+    InternetTileExtras(viewModel, canConfigMobileData, canConfigWifi)
 }
 
 @Composable
