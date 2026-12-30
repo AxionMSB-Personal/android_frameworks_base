@@ -42,11 +42,10 @@ constructor(
         with(input) {
             when (action) {
                 is QSTileUserAction.Click -> {
-                    if (!input.data.isPowerSave) {
-                        withContext(backgroundContext) {
-                            uiModeManager.setNightModeActivated(!input.data.isNightMode)
-                        }
+                    withContext(backgroundContext) {
+                        uiModeManager.setNightModeActivated(!input.data.isNightMode)
                     }
+                    Unit
                 }
                 is QSTileUserAction.LongClick -> {
                     qsTileIntentUserActionHandler.handle(

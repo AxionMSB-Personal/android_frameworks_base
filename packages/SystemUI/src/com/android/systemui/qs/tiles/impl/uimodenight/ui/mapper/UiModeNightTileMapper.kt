@@ -44,12 +44,7 @@ constructor(@ShadeDisplayAware private val resources: Resources, private val the
     override fun map(config: QSTileConfig, data: UiModeNightTileModel): QSTileState =
         with(data) {
             QSTileState.build(resources, theme, config.uiConfig) {
-                if (isPowerSave) {
-                    secondaryLabel =
-                        resources.getString(
-                            R.string.quick_settings_dark_mode_secondary_label_battery_saver
-                        )
-                } else if (uiMode == UiModeManager.MODE_NIGHT_AUTO && isLocationEnabled) {
+                if (uiMode == UiModeManager.MODE_NIGHT_AUTO && isLocationEnabled) {
                     secondaryLabel =
                         resources.getString(
                             if (isNightMode)
@@ -95,13 +90,9 @@ constructor(@ShadeDisplayAware private val resources: Resources, private val the
                 contentDescription =
                     if (TextUtils.isEmpty(secondaryLabel)) label
                     else TextUtils.concat(label, ", ", secondaryLabel)
-                if (isPowerSave) {
-                    activationState = QSTileState.ActivationState.UNAVAILABLE
-                } else {
-                    activationState =
-                        if (isNightMode) QSTileState.ActivationState.ACTIVE
-                        else QSTileState.ActivationState.INACTIVE
-                }
+                activationState =
+                    if (isNightMode) QSTileState.ActivationState.ACTIVE
+                    else QSTileState.ActivationState.INACTIVE
 
                 val iconRes =
                     if (activationState == QSTileState.ActivationState.ACTIVE)
@@ -110,9 +101,7 @@ constructor(@ShadeDisplayAware private val resources: Resources, private val the
                 icon = Icon.Loaded(resources.getDrawable(iconRes, theme), null, iconRes)
 
                 supportedActions =
-                    if (activationState == QSTileState.ActivationState.UNAVAILABLE)
-                        setOf(QSTileState.UserAction.LONG_CLICK)
-                    else setOf(QSTileState.UserAction.CLICK, QSTileState.UserAction.LONG_CLICK)
+                    setOf(QSTileState.UserAction.CLICK, QSTileState.UserAction.LONG_CLICK)
             }
         }
 }
